@@ -383,4 +383,4 @@ socket = "auto"
   - Variables de entorno: `BWKEYSSH_<SECCIÓN>_<CLAVE>` (p. ej. `BWKEYSSH_BITWARDEN_SCOPE`); listas separadas por comas; `BWKEYSSH_CONFIG` apunta al archivo; `BWKEYSSH_NO_SESSION_CACHE=1` ya fuerza `session.cache = false`.
   - Una clave desconocida en el TOML es un error (evita erratas silenciosas). Se respeta `XDG_CONFIG_HOME` en Linux/WSL/macOS.
   - El release publica binarios sueltos (`bwkeyssh_<os>_<arch>[.exe]`) y `checksums.txt`, sin archivos comprimidos, para que `update` y el setup de WSL los usen directamente.
-  - Pendiente de verificación manual: en un WSL real, `TestWindowsHomeRealWSL` (se salta fuera de WSL).
+  - Verificado en WSL2 real (2026-12-09): `TestWindowsHomeRealWSL` PASS (0.08 s) con el binario de prueba `platform` para linux/amd64; `TestDetect` y `TestDetectErrors` también en verde.
