@@ -1,0 +1,377 @@
+# Plan de implementación — CLI de llaves SSH con Bitwarden
+
+> **Nombre del comando: `bwkeyssh`.** Si cambia, todo el código debe poder renombrarse tocando muy pocos lugares (ver sección 2).
+
+Este plan está escrito para que un agente de código (Claude Code) lo implemente por fases. Cada tarea tiene un identificador, los archivos que toca, el detalle de lo que hay que hacer y sus criterios de aceptación.
+
+---
+
+## 0. Cómo trabajar con este plan
+
+1. Trabaja **una fase a la vez**, en orden: F0 → F1 → F2 → F3.
+2. Dentro de una fase, sigue el orden de las tareas salvo que una dependencia indique otra cosa.
+3. Al terminar cada tarea: pruebas en verde, `go vet` y el linter sin errores. Marca la casilla `[x]` de la tarea en este archivo.
+4. **Al terminar cada fase, detente** y entrega un resumen: qué se hizo, qué pruebas lo respaldan y qué quedó pendiente. No empieces la fase siguiente sin aprobación humana.
+5. Si una tarea obliga a cambiar el alcance, una restricción o una decisión de este plan, **pregunta antes**. No lo resuelvas por tu cuenta.
+6. Si algo de este plan resulta falso al implementarlo (una ruta, un formato, un comportamiento de `bw`), anótalo en la sección 12 con la evidencia y sigue con lo que sí está claro.
+
+---
+
+## 1. Contexto
+
+La herramienta permite que un equipo cumpla la política de **no tener llaves SSH privadas en los equipos**:
+
+- Las llaves privadas viven solo en **Bitwarden**.
+- La **app de escritorio de Bitwarden** es el agente SSH que firma las conexiones.
+- `bwkeyssh` **no reemplaza** a Bitwarden ni a su agente: prepara el equipo, migra llaves hacia Bitwarden, exporta cuando una herramienta lo exige, genera los `.pub`, administra la configuración SSH y conecta WSL con el agente de Windows.
+
+Reemplaza a un conjunto de scripts bash ya probados en uso real (sección 10 recoge lo aprendido con ellos).
+
+**Plataformas:** Windows nativo, WSL (Ubuntu), Linux y macOS, con el mismo código.
+
+---
+
+## 2. Nombre y renombrado
+
+- Binario y comando: `bwkeyssh` (en Windows, `bwkeyssh.exe`).
+- Módulo Go: `github.com/<owner>/bwkeyssh` (el owner lo define el humano en F0).
+- El nombre aparece **solo** en:
+  1. `go.mod` (ruta del módulo).
+  2. `internal/buildinfo/buildinfo.go`: `const Name = "bwkeyssh"`. Todo texto visible, rutas de configuración, nombres de servicio, marcas en archivos y mensajes usan esta constante.
+  3. `cmd/bwkeyssh/` (carpeta del `main`).
+  4. `.goreleaser.yaml` y los workflows.
+- Prohibido escribir `"bwkeyssh"` como literal en cualquier otro lugar. Una prueba (`TestNoHardcodedName`) recorre el código y falla si encuentra el literal fuera de esos archivos.
+- Derivados de `buildinfo.Name` (ejemplos con `bwkeyssh`):
+  - Configuración: `~/.config/bwkeyssh/config.toml` · `%APPDATA%\bwkeyssh\config.toml`
+  - Archivo de hosts: `~/.ssh/bwkeyssh/hosts.conf`
+  - Marcas: `# >>> bwkeyssh >>>` / `# <<< bwkeyssh <<<`
+  - Servicio systemd: `bwkeyssh-agent-bridge.service`
+  - Variables de entorno: prefijo `BWKEYSSH_` (derivado como `strings.ToUpper(Name) + "_"`)
+
+---
+
+## 3. Restricciones no negociables
+
+1. **Ninguna llave privada se escribe en disco**, salvo en `keys export`, que es explícito. Las conversiones se hacen en memoria. Los buffers con material privado se sobrescriben con ceros después de usarse (`clear(b)`).
+2. **La passphrase nunca viaja como argumento** de línea de comandos. Se lee desde la terminal sin eco, o desde un archivo con `--passphrase-file`.
+3. **La sesión de `bw` nunca va a disco persistente** ni a un perfil de shell. Ver T1.3 (caché en memoria temporal).
+4. **Los logs nunca muestran** el contenido de llaves, passphrases ni la sesión de `bw`. Sí nombres y huellas.
+5. **Idempotencia:** repetir un comando no duplica nada (compara por huella en Bitwarden; reemplaza bloques marcados en archivos).
+6. **Respaldos:** antes de modificar un archivo del usuario (`~/.ssh/config`, perfil del shell), se guarda una copia `<archivo>.bak-<YYYYMMDD-HHMMSS>`.
+7. **Nada de dependencias de sistema** salvo el CLI `bw` de Bitwarden (y `ssh`, que ya existe). Sin `jq`, `puttygen`, `python`, `socat`, `npiperelay` ni `ssh-keygen` en tiempo de ejecución. En las pruebas sí se pueden usar `ssh-keygen` y `puttygen` para validar compatibilidad, saltándose la prueba si no están instalados.
+8. **Interactivo o no interactivo:** si falta un dato obligatorio y hay terminal, se pregunta con un menú. Sin terminal (o con `--no-input`), falta un dato → error claro con el flag que falta. Nunca se cuelga esperando entrada.
+9. **Mensajes al usuario en español.** Identificadores, comentarios y commits en inglés.
+
+---
+
+## 4. Stack
+
+| Necesidad | Elección |
+|---|---|
+| Lenguaje | Go 1.24 o superior |
+| Comandos y flags | `github.com/spf13/cobra` |
+| Menús y preguntas | `github.com/charmbracelet/huh` |
+| Configuración | `github.com/BurntSushi/toml` |
+| Llaves SSH, `.pub`, huellas, agente | `golang.org/x/crypto/ssh`, `golang.org/x/crypto/ssh/agent` |
+| PEM | `crypto/x509`, `encoding/pem` |
+| PPK | Implementación propia + `golang.org/x/crypto/argon2` (y `crypto/hmac`, `crypto/aes`) |
+| Named pipes de Windows | `github.com/Microsoft/go-winio` |
+| Lectura de passphrase sin eco | `golang.org/x/term` |
+| Lint | `golangci-lint` |
+| Vulnerabilidades | `govulncheck` |
+| Releases | GoReleaser |
+
+Agregar otra dependencia requiere justificarla en el resumen de la fase.
+
+---
+
+## 5. Estructura del repositorio
+
+```text
+bwkeyssh/
+├── cmd/bwkeyssh/main.go
+├── internal/
+│   ├── buildinfo/      # Name, Version, Commit (inyectados con -ldflags)
+│   ├── cli/            # un archivo por comando; solo parsea flags, pregunta y llama a los paquetes
+│   ├── config/         # TOML + variables BWKEYSSH_* + flags; precedencia y "config show"
+│   ├── keys/           # parse/format: OpenSSH, PEM (PKCS#1, PKCS#8, SEC1), PPK v2/v3; huellas; .pub
+│   ├── vault/          # interfaz Vault + implementación con el CLI bw; caché de sesión
+│   ├── sshconfig/      # archivo de hosts propio, bloque Include marcado, CRLF, respaldos
+│   ├── agent/          # descubrir y probar el agente; bridge (Unix) y relay (Windows)
+│   ├── platform/       # detección de SO/WSL, rutas, servicios; build tags por sistema
+│   ├── shellprofile/   # bloques marcados en .bashrc/.zshrc/.profile y perfil de PowerShell
+│   └── ui/             # preguntas, menús, salida con colores, modo --no-input
+├── testdata/keys/      # llaves de prueba en todos los formatos (ver T1.1)
+├── scripts/            # gen-testdata.sh (regenera testdata con ssh-keygen/puttygen)
+├── .github/workflows/  # ci.yml, release.yml
+├── .goreleaser.yaml
+├── Makefile            # build, test, lint, vuln, testdata
+├── PLAN.md
+└── CLAUDE.md
+```
+
+Reglas de dependencia entre paquetes: `cli` puede usar todos; `vault` puede usar `keys`; `agent`, `sshconfig` y `shellprofile` pueden usar `platform`; nadie importa `cli`. Ningún paquete fuera de `cli` y `ui` escribe en la terminal.
+
+---
+
+## 6. Convenciones
+
+- **Errores:** `fmt.Errorf("contexto: %w", err)`. Los errores visibles al usuario tienen un mensaje en español y, si aplica, una sugerencia (`Sugerencia: ejecuta bwkeyssh doctor`). Tipo `ui.UserError{Msg, Hint}`.
+- **Códigos de salida:** `0` ok · `1` error general · `2` uso incorrecto (flags) · `3` Bitwarden bloqueado o sin sesión · `4` agente no disponible.
+- **Salida:** texto para personas por defecto; `--json` en `keys list`, `host list`, `doctor` y `config show` para scripts.
+- **Flags globales:** `--config`, `--no-input`, `--json`, `--verbose`, `--yes` (asume "sí" en confirmaciones no destructivas).
+- **Pruebas:** tabla de casos (`[]struct{...}`), `t.TempDir()` para archivos, sin red, sin `bw` real.
+- **Commits:** Conventional Commits (`feat(keys): ...`). Un commit por tarea como mínimo.
+
+---
+
+## 7. Estrategia de pruebas
+
+- **`vault` con interfaz:** `type Vault interface { Unlock(ctx) error; Sync(ctx) error; ListSSHKeys(ctx, Scope) ([]Item, error); GetSSHKey(ctx, id) (Item, error); CreateSSHKey(ctx, NewItem) (Item, error); UpdateNotes(ctx, id, notes) error; Lock(ctx) error }`. En pruebas se usa una implementación en memoria (`vault/fake`).
+- **`bw` simulado:** para probar la implementación real, un binario de prueba (`internal/vault/testdata/fakebw/`) compilado en `TestMain` que imita `unlock --raw`, `sync`, `list items`, `get item`, `get template item`, `encode`, `create item`, `edit item`, `lock` y `status`, guardando en un JSON temporal. Debe poder simular fallos de red intermitentes (variable de entorno) para probar los reintentos.
+- **`platform` con interfaz:** las pruebas de `setup`, `doctor` y `agent` usan una plataforma falsa.
+- **Agente:** pruebas con `agent.NewKeyring()` de `x/crypto/ssh/agent` sirviendo en un socket temporal.
+- **Compatibilidad real:** pruebas marcadas que, si están instalados, validan con `ssh-keygen` (OpenSSH y PEM) y `puttygen` (PPK) que lo exportado se puede leer y da la misma huella.
+- **CI:** matriz `ubuntu-latest`, `windows-latest`, `macos-latest`. En Windows corren las pruebas de named pipes.
+
+---
+
+## 8. Fases y tareas
+
+### F0 — Base del proyecto
+
+- [ ] **T0.1 Esqueleto.** `go mod init`, `cmd/bwkeyssh/main.go`, `internal/buildinfo` (Name, Version, Commit con `-ldflags`), comando raíz de cobra con los flags globales, `bwkeyssh version`, `Makefile`.
+  - Acepta: `bwkeyssh version` imprime nombre, versión y commit; `make build test lint` funciona.
+- [ ] **T0.2 Prueba de nombre.** `TestNoHardcodedName` según la sección 2.
+- [ ] **T0.3 Configuración.** Paquete `config`: estructura (sección 9.5), carga TOML, variables `BWKEYSSH_*`, flags; precedencia flags > entorno > archivo > defaults. `bwkeyssh config show [--json]` (valor efectivo y su origen) y `bwkeyssh config path`.
+  - Acepta: pruebas de precedencia por cada clave; archivo inexistente = defaults sin error; TOML inválido = error con línea.
+- [ ] **T0.4 UI.** Paquete `ui`: preguntas (texto, sí/no, selección de lista con búsqueda, contraseña sin eco), `--no-input`, `UserError` y códigos de salida.
+  - Acepta: sin terminal y con dato faltante → error con el flag requerido, código 2.
+- [ ] **T0.5 Plataforma.** Paquete `platform`: detectar Windows, WSL (`/proc/version` contiene `microsoft`), Linux, macOS; rutas de `~/.ssh`, configuración y caché; en WSL, la carpeta de usuario de Windows (`cmd.exe /c echo %USERPROFILE%` + `wslpath`, ejecutado desde `/mnt/c`).
+  - Acepta: pruebas con plataforma falsa; en WSL real, la ruta de Windows se detecta.
+- [ ] **T0.6 CI y release.** `ci.yml` (build, test, vet, golangci-lint, govulncheck en los tres SO) y `release.yml` con GoReleaser para `windows/{amd64,arm64}`, `linux/{amd64,arm64}`, `darwin/{amd64,arm64}` y checksums.
+  - Acepta: CI en verde; un tag `v0.0.1` de prueba produce los binarios.
+
+**Fin de F0:** detenerse y resumir.
+
+### F1 — Llaves
+
+- [ ] **T1.1 Datos de prueba.** `scripts/gen-testdata.sh` genera en `testdata/keys/`: Ed25519, RSA 2048, ECDSA P-256; cada una en OpenSSH (sin y con passphrase), PEM PKCS#1 (RSA) / SEC1 (ECDSA), PKCS#8 (sin y con cifrado), PPK v2 y v3 (sin y con passphrase), sus `.pub`, un certificado X.509 (`.crt`) y un `.csr` para los casos "no es llave"; archivos con CRLF y con BOM UTF-8. Un `manifest.json` con la huella esperada de cada llave y la passphrase de prueba. Se versionan (son llaves de prueba, no reales).
+- [ ] **T1.2 Paquete `keys`.**
+  - `Detect(data []byte) (Format, error)`: OpenSSH, PEM-PKCS1, PEM-SEC1, PKCS8, PKCS8-encrypted, PPKv2, PPKv3, PublicOpenSSH, PublicSSH2 (RFC 4716, `---- BEGIN SSH2 PUBLIC KEY ----`), Certificate, Unknown. Tolera CRLF y BOM.
+  - `Parse(data, passphraseFunc) (crypto.Signer, comment, error)`: pide la passphrase solo si hace falta.
+  - `Format(key, Format, opts{Passphrase, PPKVersion, Comment}) ([]byte, error)` para OpenSSH, PEM (RSA → PKCS#1, ECDSA → SEC1, **Ed25519 → PKCS#8**) y PPK v2/v3.
+  - `Fingerprint(pub) string` (`SHA256:...`), `AuthorizedKey(pub, comment) string`.
+  - PPK: seguir la especificación de PuTTY (formato de archivo PPK, apéndice de la documentación de PuTTY). v3 usa Argon2 para derivar la clave cuando hay passphrase y HMAC-SHA-256 para el MAC; v2 usa SHA-1. Validar contra los archivos de `puttygen` de T1.1 en vez de asumir parámetros.
+  - Acepta: para cada archivo de `testdata`, `Detect` acierta, `Parse` da la huella del manifiesto y `Format → Parse` vuelve a dar la misma huella en todos los formatos de salida. Si `ssh-keygen` y `puttygen` existen, leen lo exportado.
+- [ ] **T1.3 Paquete `vault`.** Implementación con el CLI `bw` (proceso hijo, nunca shell):
+  - Siempre con `NODE_OPTIONS="--dns-result-order=ipv4first --no-network-family-autoselection"` (ver sección 10) salvo que el usuario ya defina `NODE_OPTIONS`.
+  - `BW_SESSION` se pasa por variable de entorno al proceso hijo, nunca como argumento.
+  - Reintentos: hasta 4 intentos con espera de 3, 6, 9 y 12 s en `sync`, `create`, `edit`. Si `sync` falla tras los reintentos, el comando se detiene **sin modificar nada** (sin sincronizar no se sabe qué existe).
+  - Elementos SSH: `type == 5`, campo `sshKey{privateKey, publicKey, keyFingerprint}`. Crear: `bw get template item` → completar → `bw encode` → `bw create item`. Para organización: `organizationId` y `collectionIds`.
+  - Alcance (`personal | org | all`) filtrando por `organizationId`.
+  - **Caché de sesión:** guardar `BW_SESSION` en memoria temporal (Linux/WSL: `$XDG_RUNTIME_DIR/bwkeyssh/session`, o `/run/user/<uid>`; macOS: `$TMPDIR` del usuario; Windows: `%LOCALAPPDATA%\Temp\bwkeyssh\session` con ACL solo para el usuario) con permisos `0600`. Antes de usarla, validar con `bw status`; si está bloqueada o no es válida, borrarla y pedir la contraseña. `bwkeyssh lock` borra la caché y ejecuta `bw lock`. Desactivable con `session.cache = false` o `BWKEYSSH_NO_SESSION_CACHE=1`.
+  - Acepta: pruebas con `fakebw` para cada operación, reintentos con fallos simulados, detención si `sync` falla, caché válida/inválida/desactivada.
+- [ ] **T1.4 `bwkeyssh keys list`.** Columnas: nombre (sin prefijo), tipo, huella, alcance. `--scope`, `--json`.
+- [ ] **T1.5 `bwkeyssh keys pub [nombres...] [-a] [-d carpeta...]`.** Sin argumentos ni `-a`: muestra la ayuda. Destino por defecto: `~/.ssh` y, en WSL, también la `.ssh` de Windows. No reescribe un `.pub` idéntico (ignora CRLF al comparar). Nombres sin distinguir mayúsculas; `.pub` opcional en el argumento.
+- [ ] **T1.6 `bwkeyssh keys import [rutas...]`.** Rutas = archivos o carpetas (por defecto `keys.import_dir` de la configuración). Para cada archivo: detectar, omitir públicas/certificados/desconocidos con su motivo, parsear (pidiendo passphrase si hace falta), calcular huella, **agrupar duplicados por huella** (el primero da el nombre; quitar `.pem`, `.ppk`, `.key` del nombre), y crear en Bitwarden si la huella no existe. Muestra un resumen por archivo (`IMPORTADA`, `YA EXISTE`, `DUPLICADA de X`, `OMITIDA`, `FALLÓ`) y totales. `--dry-run` no crea nada. `--org`/`--collection`. `--remove-originals` borra los archivos solo si su huella quedó confirmada en Bitwarden tras un `sync`. Notas del elemento: `Importada el <fecha>` + `Config: IdentityFile ~/.ssh/<nombre>.pub`.
+  - Acepta: con la carpeta `testdata` y `fakebw`: los duplicados se agrupan, una segunda ejecución da todo `YA EXISTE`, `--dry-run` no llama a `create`, ninguna llave privada aparece en disco (la prueba revisa `t.TempDir()` y el directorio temporal del sistema).
+- [ ] **T1.7 `bwkeyssh keys export <nombre> -f openssh|pem|ppk [-o carpeta] [--no-passphrase] [--ppk-version 2|3] [--passphrase-file f]`.** Interactivo si faltan nombre o formato. Archivo `0600`; aviso si la carpeta está bajo `/mnt/` (Windows desde WSL); confirma antes de sobrescribir; mensaje final recordando borrar la copia.
+- [ ] **T1.8 `bwkeyssh keys default [nombre]`.** Muestra o cambia `keys.default_key` en el archivo de configuración.
+- [ ] **T1.9 `bwkeyssh lock`.** Ver T1.3.
+
+**Fin de F1:** detenerse y resumir.
+
+### F2 — Configuración SSH y conexión
+
+- [ ] **T2.1 Paquete `sshconfig`.**
+  - Archivo propio: `~/.ssh/bwkeyssh/hosts.conf` (Windows: `%USERPROFILE%\.ssh\bwkeyssh\hosts.conf`).
+  - Asegura **al inicio** de `~/.ssh/config` un bloque marcado `Include ~/.ssh/bwkeyssh/hosts.conf`. Va al inicio porque en `ssh_config` gana el primer valor que coincide.
+  - Agregar, reemplazar y quitar bloques `Host` por alias dentro del archivo propio, conservando comentarios y bloques ajenos; sin líneas vacías dobles.
+  - Respeta el formato de línea existente (CRLF en Windows), crea respaldo antes de escribir y deja `0600` en Unix.
+  - Acepta: pruebas de agregar, reemplazar, quitar y repetir (idempotente); un archivo CRLF sigue siendo CRLF; los comentarios del host siguiente sobreviven al reemplazar uno anterior; `ssh -G <alias>` (si existe `ssh`) refleja los valores.
+- [ ] **T2.2 `bwkeyssh host add [alias] [host] [usuario] [puerto]`.** Pregunta lo que falte. Modos:
+  - `--key <nombre>`: `IdentityFile ~/.ssh/<nombre>.pub` + `IdentitiesOnly yes`.
+  - Sin `--key`: usa `keys.default_key`.
+  - `--new-key`: crea en Bitwarden una llave Ed25519 nueva para ese host (generada en memoria con `crypto/ed25519`), genera su `.pub` y la usa.
+  - `--agent` (para JetBrains Gateway y clientes que no aceptan `.pub` en `IdentityFile`): sin `IdentityFile`; en Windows escribe `IdentityAgent \\.\pipe\openssh-ssh-agent`.
+  - Si `ssh.pubkey_unbound = true` (por defecto): escribe `PubkeyAuthentication unbound`.
+  - `--target windows|local|both` (en WSL, por defecto `both` para `--key`, `windows` para `--agent`).
+  - Aviso al usar la llave por defecto: da acceso a todos los servidores que la aceptan; sugiere `--new-key` para producción o clientes.
+  - Al final muestra el comando para autorizar la llave en el servidor (ver T2.4).
+- [ ] **T2.3 `bwkeyssh host list [--json]` y `bwkeyssh host rm <alias>`.**
+- [ ] **T2.4 `bwkeyssh host authorize <alias> [--with <llave-con-acceso>]`.** Equivalente a `ssh-copy-id`: conecta con `ssh` usando la llave que ya tiene acceso y agrega la `.pub` del host (o la por defecto) a `~/.ssh/authorized_keys` del servidor si no está, con permisos correctos. Si no puede, imprime el comando `ssh-copy-id` exacto.
+- [ ] **T2.5 `bwkeyssh connect [-i llave] destino [opciones ssh...]`.** Ejecuta `ssh -i ~/.ssh/<llave>.pub -o IdentitiesOnly=yes <resto>`; llave por defecto si no hay `-i`. `-i` recibe solo el nombre (sin ruta ni `.pub`) y puede ir en cualquier posición; el resto de argumentos pasa tal cual a `ssh`. Error claro si falta el `.pub`, sugiriendo `bwkeyssh keys pub <llave>`.
+
+**Fin de F2:** detenerse y resumir.
+
+### F3 — Agente, puente, setup y diagnóstico
+
+- [ ] **T3.1 Descubrimiento del agente (`agent`).** Por plataforma: Windows → pipe `\\.\pipe\openssh-ssh-agent`; WSL → socket del puente; Linux/macOS → candidatos de socket de Bitwarden (verificarlos contra la documentación de Bitwarden y registrar las rutas confirmadas en la sección 12), más `SSH_AUTH_SOCK`. Función `Probe()` que conecta y lista llaves con `x/crypto/ssh/agent` y distingue: sin agente, agente sin llaves (Bitwarden bloqueado), agente con llaves.
+- [ ] **T3.2 `bwkeyssh relay` (solo Windows).** Conecta stdin/stdout con el pipe del agente (`go-winio`), copia en ambos sentidos y termina limpio al cerrarse cualquiera. Comando oculto en la ayuda.
+- [ ] **T3.3 `bwkeyssh bridge` (solo WSL).** Escucha en `~/.ssh/agent.sock` (socket `0600`, carpeta `0700`); por cada conexión lanza `bwkeyssh.exe relay` (ruta de Windows resuelta en el setup) y copia datos en ambos sentidos. Borra un socket viejo al arrancar. Termina limpio con SIGTERM.
+  - Acepta: prueba de integración en WSL (manual o en un runner con WSL): `SSH_AUTH_SOCK=~/.ssh/agent.sock ssh-add -l` lista las llaves de Bitwarden.
+- [ ] **T3.4 `bwkeyssh setup`.** Idempotente. Pasos con su resultado (`OK`, `AVISO`, `ERROR`):
+  1. Verificar `bw` instalado; si falta, decir cómo instalarlo (no instalarlo en silencio).
+  2. Windows/WSL: verificar que el servicio `ssh-agent` de Windows esté deshabilitado; si no, mostrar el comando de PowerShell (requiere administrador) y no continuar con el agente.
+  3. WSL: copiar `bwkeyssh.exe` a `%LOCALAPPDATA%\bwkeyssh\bin\` (misma versión), instalar `bwkeyssh-agent-bridge.service` como servicio de usuario systemd (`Restart=always`, `RestartSec=2`), `loginctl enable-linger` si es posible. Si systemd no está activo: explicar cómo activarlo (`/etc/wsl.conf` → `[boot] systemd=true` y `wsl --shutdown`) y usar el modo de respaldo desde el perfil del shell.
+  4. Perfil del shell (bloques marcados, sin duplicar, con respaldo): `SSH_AUTH_SOCK` (WSL/Linux/macOS), `NODE_OPTIONS` para `bw`, y la función/alias `sshb` → `bwkeyssh connect`. En Windows, perfil de PowerShell con la función `sshb`.
+  5. Asegurar el `Include` de T2.1.
+  6. Verificar con `agent.Probe()` y mostrar cuántas llaves se ven.
+  7. Verificar sesión de `bw` (`bw status`); si no hay, indicar `bw login` (y `bw config server` si `bitwarden.server` está definido).
+- [ ] **T3.5 `bwkeyssh doctor [--json]`.** Revisa todo lo anterior y además: `.pub` de la llave por defecto presente (en WSL, también en Windows), hosts de `hosts.conf` cuyo `.pub` falta, `PubkeyAuthentication unbound` ausente en hosts administrados. Para cada problema muestra causa y arreglo según la tabla de la sección 10.2.
+- [ ] **T3.6 `bwkeyssh uninstall [--purge]`.** Revierte `setup`: quita bloques marcados de perfiles y `~/.ssh/config`, detiene y elimina el servicio del puente y su socket, elimina `bwkeyssh.exe` en Windows. Pregunta antes de borrar `hosts.conf`. No toca Bitwarden. Con `--purge`, borra también los `.pub` generados y la caché de sesión.
+- [ ] **T3.7 `bwkeyssh update`.** Consulta el último release, compara versiones, descarga el binario de su plataforma, verifica el checksum y se reemplaza (en Windows, renombrando el ejecutable en uso). En WSL actualiza también `bwkeyssh.exe`.
+
+**Fin de F3:** detenerse y resumir. Criterio global: en un WSL limpio con Bitwarden configurado, `bwkeyssh setup` deja `ssh-add -l` mostrando las llaves sin `socat` ni `npiperelay`; `doctor` detecta cada falla de la sección 10.2; `uninstall` deja el equipo como estaba.
+
+---
+
+## 9. Especificaciones de referencia
+
+### 9.1 Elemento SSH en Bitwarden
+
+```json
+{
+  "type": 5,
+  "name": "SSH - mi-servidor",
+  "notes": "Importada el 2026-12-08\n\nConfig: IdentityFile ~/.ssh/mi-servidor.pub",
+  "organizationId": null,
+  "collectionIds": [],
+  "sshKey": {
+    "privateKey": "-----BEGIN OPENSSH PRIVATE KEY-----\n...",
+    "publicKey": "ssh-ed25519 AAAA... ",
+    "keyFingerprint": "SHA256:..."
+  }
+}
+```
+
+- El prefijo `SSH - ` es configurable (`bitwarden.item_prefix`).
+- `privateKey` en formato OpenSSH **sin passphrase** (la protección es la bóveda).
+- Campos personalizados opcionales `Host`, `HostName`, `User`, `Port`: si existen, `host add --from <llave>` puede usarlos (mejora futura, no obligatoria).
+
+### 9.2 Ubicación del agente
+
+| Plataforma | Agente |
+|---|---|
+| Windows | `\\.\pipe\openssh-ssh-agent` (requiere el servicio `ssh-agent` de Windows deshabilitado) |
+| WSL | Socket del puente `~/.ssh/agent.sock` |
+| Linux | Socket de Bitwarden escritorio (ruta a confirmar; varía con snap/flatpak) |
+| macOS | Socket de Bitwarden escritorio (ruta a confirmar; varía entre `.dmg` y App Store) |
+
+### 9.3 Bloque de un host administrado
+
+```text
+# mi-servidor - administrado por bwkeyssh (2026-12-08)
+Host mi-servidor
+    HostName servidor.ejemplo.com
+    User usuario
+    Port 2222
+    IdentityFile ~/.ssh/mi-servidor.pub
+    IdentitiesOnly yes
+    PubkeyAuthentication unbound
+```
+
+Modo agente (Gateway), en el config de Windows:
+
+```text
+Host mi-servidor-gw
+    HostName servidor.ejemplo.com
+    User usuario
+    IdentityAgent \\.\pipe\openssh-ssh-agent
+    PubkeyAuthentication unbound
+```
+
+### 9.4 Bloque en el perfil del shell
+
+```bash
+# >>> bwkeyssh >>>
+export SSH_AUTH_SOCK="$HOME/.ssh/agent.sock"
+export NODE_OPTIONS="--dns-result-order=ipv4first --no-network-family-autoselection"
+sshb() { bwkeyssh connect "$@"; }
+# <<< bwkeyssh <<<
+```
+
+### 9.5 Configuración (`config.toml`)
+
+```toml
+[bitwarden]
+server       = ""           # vacío = bitwarden.com
+item_prefix  = "SSH - "
+scope        = "personal"   # personal | org | all
+organization = ""
+collection   = ""
+
+[keys]
+default_key = "id_ed25519"
+pub_dirs    = ["auto"]      # auto = ~/.ssh (+ .ssh de Windows desde WSL)
+import_dir  = ""
+
+[export]
+format      = "openssh"     # openssh | pem | ppk
+ppk_version = 3
+
+[session]
+cache = true
+
+[ssh]
+pubkey_unbound = true
+
+[agent]
+socket = "auto"
+```
+
+---
+
+## 10. Lecciones de la versión bash (obligatorio respetarlas)
+
+### 10.1 Comportamientos
+
+1. **Servicio `ssh-agent` de Windows:** compite con Bitwarden por el pipe; el que arranca primero gana. Debe estar deshabilitado.
+2. **Bitwarden con el agente SSH desactivado** produce el mismo síntoma que Bitwarden cerrado (`Error connecting to agent`). `doctor` debe sugerir revisar ambas cosas.
+3. **`bw` en WSL falla de forma intermitente** (`ETIMEDOUT`, `Syncing failed`, `error sending request`) aunque `curl` funcione: es el tiempo límite corto de conexión de Node. Se resuelve con `NODE_OPTIONS="--dns-result-order=ipv4first --no-network-family-autoselection"`.
+4. **Sin `sync` exitoso no se puede deduplicar:** importar con la caché local desactualizada creó duplicados en la versión bash. Por eso la importación se detiene si `sync` falla.
+5. **Más de 6 llaves en el agente** → `Too many authentication failures` en clientes que no filtran. Por eso existe `IdentityFile <llave>.pub` + `IdentitiesOnly yes` y la llave por defecto.
+6. **JetBrains Gateway:** no acepta `.pub` en `IdentityFile` (`No provider available for Unknown key file`); ignora la ruta de `IdentityAgent` en Windows, pero **la línea es necesaria** (sin ella no usa el agente de OpenSSH para Windows); da prioridad a la llave del agente cuyo `.pub` está en una ruta estándar (`~/.ssh/id_ed25519.pub`). De ahí el modo `--agent` y la llave por defecto `id_ed25519`.
+7. **El `ssh` de WSL lee el `config` de WSL**, no el de Windows: los hosts deben escribirse en el que corresponda (`--target`).
+8. **Archivos de Windows con CRLF** rompen la lectura de llaves PEM y el `config`; normalizar al leer y respetar el formato al escribir.
+9. **`.pem` puede no ser una llave** (certificados, `.csr`) y un archivo sin extensión puede ser una llave pública SSH2 (`---- BEGIN SSH2 PUBLIC KEY ----`).
+10. **Los mensajes de OpenSSH 10.1** sobre intercambio de claves no post-cuántico son advertencias del servidor, no fallas de `bwkeyssh`.
+
+### 10.2 Tabla de diagnóstico para `doctor`
+
+| Mensaje o síntoma | Causa | Arreglo |
+|---|---|---|
+| `Error connecting to agent` / `Could not open a connection` | Bitwarden cerrado, agente SSH desactivado o puente caído | Abrir Bitwarden y activar el agente; `bwkeyssh setup` |
+| `The agent has no identities` | Bóveda bloqueada | Desbloquear Bitwarden |
+| Llaves ausentes con Bitwarden abierto | Servicio `ssh-agent` de Windows activo | Comando de PowerShell para deshabilitarlo |
+| `Too many authentication failures` | El cliente ofrece todas las llaves | `bwkeyssh host add --key`, o autorizar la llave por defecto |
+| `Permission denied (publickey)` | Llave no autorizada o usuario incorrecto | `bwkeyssh host authorize` |
+| `agent refused operation` | Falta `PubkeyAuthentication unbound` | `bwkeyssh host add` (reescribe el host) |
+| `No provider available for Unknown key file` | JetBrains con `.pub` en `IdentityFile` | Alias con `bwkeyssh host add --agent` |
+| `ETIMEDOUT` / `Syncing failed` en `bw` | Red de Node en WSL | `NODE_OPTIONS` (lo aplica `bwkeyssh`) |
+
+---
+
+## 11. Definición de terminado (cada tarea)
+
+- Código con pruebas que cubren los criterios de aceptación de la tarea.
+- `go test ./...`, `go vet ./...`, `golangci-lint run` y `govulncheck ./...` sin errores.
+- CI en verde en los tres sistemas.
+- Ayuda del comando (`-h`) en español, con al menos un ejemplo.
+- Casilla de la tarea marcada en este archivo.
+
+---
+
+## 12. Decisiones abiertas y hallazgos
+
+**Para el humano:**
+
+- [x] Nombre del comando: `bwkeyssh` (libre en GitHub al 2026-12-08).
+- [ ] Owner y visibilidad del repositorio (define si se puede publicar en `winget`).
+- [ ] ¿Se permiten llaves compartidas en colecciones de organización, o solo personales?
+- [ ] Versión mínima soportada de Bitwarden escritorio y del CLI `bw`.
+
+**Hallazgos del agente durante la implementación** (agregar aquí con evidencia):
+
+- _(vacío)_

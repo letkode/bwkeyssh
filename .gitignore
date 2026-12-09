@@ -1,0 +1,5 @@
+/bin/
+/dist/
+/.superpowers/
+*.bak-*
+coverage.out

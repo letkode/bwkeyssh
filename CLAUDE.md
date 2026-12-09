@@ -1,0 +1,51 @@
+# CLAUDE.md
+
+Instrucciones para Claude Code en este repositorio.
+
+## Qué es este proyecto
+
+CLI en Go (`bwkeyssh`) para usar Bitwarden como gestor y agente de llaves SSH en Windows, WSL, Linux y macOS, sin llaves privadas en el disco. **El plan completo está en `PLAN.md`: léelo antes de cualquier tarea.**
+
+## Cómo trabajar
+
+- Trabaja según `PLAN.md`, **una fase a la vez** y en el orden de las tareas.
+- Al terminar una tarea: pruebas, vet, lint y vulncheck en verde, y marca su casilla en `PLAN.md`.
+- **Al terminar una fase, detente** y entrega un resumen. No empieces la siguiente sin aprobación.
+- Si necesitas cambiar el alcance, una restricción o una decisión del plan, **pregunta primero**.
+- Lo que descubras que contradiga el plan va en `PLAN.md` → sección 12, con evidencia.
+
+## Comandos
+
+```bash
+make build        # compila ./bin/bwkeyssh (y bwkeyssh.exe con GOOS=windows)
+make test         # go test ./...
+make lint         # golangci-lint run
+make vuln         # govulncheck ./...
+make testdata     # regenera testdata/keys (requiere ssh-keygen y puttygen)
+```
+
+Antes de dar una tarea por terminada: `make test lint vuln`.
+
+## Reglas que no se rompen
+
+1. **Nunca escribas una llave privada en disco** fuera de `keys export`. Conversiones en memoria; limpia los buffers (`clear(b)`).
+2. **Nunca pases passphrases ni `BW_SESSION` como argumentos** de procesos. Usa variables de entorno del proceso hijo o stdin.
+3. **Nunca registres** contenido de llaves, passphrases ni la sesión. Nombres y huellas, sí.
+4. **El nombre `bwkeyssh` solo aparece** en `go.mod`, `internal/buildinfo`, `cmd/bwkeyssh/`, `.goreleaser.yaml` y los workflows. En el resto, usa `buildinfo.Name`. `TestNoHardcodedName` lo verifica.
+5. **Sin dependencias de sistema** en tiempo de ejecución salvo `bw` y `ssh`. Nada de `jq`, `puttygen`, `python`, `socat`, `npiperelay` ni `ssh-keygen`.
+6. **Las pruebas no usan red ni el `bw` real.** Usa `vault/fake` o el `fakebw` de `internal/vault/testdata`. Archivos con `t.TempDir()`.
+7. **Todo cambio a archivos del usuario** deja respaldo `.bak-<fecha>` y es idempotente (bloques con marcas `# >>> <name> >>>` / `# <<< <name> <<<`).
+8. **Sin terminal o con `--no-input`**, nunca esperes entrada: falla con un error que indique el flag faltante.
+
+## Convenciones
+
+- Mensajes al usuario en **español**; identificadores, comentarios y commits en **inglés**.
+- Errores: `fmt.Errorf("context: %w", err)`; errores para el usuario con `ui.UserError{Msg, Hint}`.
+- Códigos de salida: 0 ok, 1 error, 2 uso incorrecto, 3 Bitwarden bloqueado o sin sesión, 4 agente no disponible.
+- Pruebas por tabla de casos. Las pruebas que dependen de `ssh-keygen`, `puttygen` o de una plataforma concreta se saltan con `t.Skip` si no aplica.
+- Commits con Conventional Commits (`feat(keys): add PPK v3 writer`), al menos uno por tarea.
+- Código específico de un sistema en archivos con build tags (`_windows.go`, `_linux.go`, `_darwin.go`) dentro de `internal/platform` o `internal/agent`.
+
+## Contexto que conviene recordar
+
+La sección 10 de `PLAN.md` resume lo aprendido con la versión bash: el servicio `ssh-agent` de Windows, la red de `bw` en WSL (`NODE_OPTIONS`), la deduplicación que exige `sync`, el límite de 6 intentos, y las particularidades de JetBrains Gateway. Respétalas aunque parezcan detalles.
