@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf16"
 
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
 )
@@ -175,12 +176,14 @@ func (s *system) WindowsHome(ctx context.Context) (string, error) {
 
 // windowsHome asks cmd.exe for %USERPROFILE% and converts it with wslpath.
 // cmd.exe runs from /mnt/c because it refuses a WSL (UNC) working folder.
+// /u makes cmd.exe write UTF-16LE instead of the console code page
+// (CP850/437), which would garble names such as "José" or "Muñoz".
 func (s *system) windowsHome(ctx context.Context) (string, error) {
-	out, err := s.env.Run(ctx, "/mnt/c", "cmd.exe", "/c", "echo %USERPROFILE%")
+	out, err := s.env.Run(ctx, "/mnt/c", "cmd.exe", "/u", "/c", "echo %USERPROFILE%")
 	if err != nil {
 		return "", fmt.Errorf("windows user folder: %w", err)
 	}
-	winPath := strings.TrimSpace(string(out))
+	winPath := strings.TrimSpace(decodeCmdOutput(out))
 	if winPath == "" || strings.Contains(winPath, "%") {
 		return "", fmt.Errorf("windows user folder: unexpected cmd.exe output %q", winPath)
 	}
@@ -193,4 +196,17 @@ func (s *system) windowsHome(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("windows user folder: wslpath returned nothing for %q", winPath)
 	}
 	return unixPath, nil
+}
+
+// decodeCmdOutput decodes the UTF-16LE text written by "cmd.exe /u". Output
+// without NUL bytes is taken as is, in case /u had no effect.
+func decodeCmdOutput(b []byte) string {
+	if len(b)%2 != 0 || !bytes.Contains(b, []byte{0}) {
+		return string(b)
+	}
+	units := make([]uint16, len(b)/2)
+	for i := range units {
+		units[i] = uint16(b[2*i]) | uint16(b[2*i+1])<<8
+	}
+	return string(utf16.Decode(units))
 }

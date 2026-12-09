@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf16"
 
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
 )
@@ -37,6 +38,15 @@ func fakeEnv(goos, procVersion string, vars map[string]string, dirs ...string) E
 		},
 		UID: 1000,
 	}
+}
+
+// utf16le encodes s as cmd.exe /u writes it to a pipe.
+func utf16le(s string) string {
+	var b []byte
+	for _, u := range utf16.Encode([]rune(s)) {
+		b = append(b, byte(u), byte(u>>8))
+	}
+	return string(b)
 }
 
 type dirInfo struct{}
@@ -163,19 +173,35 @@ func TestWindowsHome(t *testing.T) {
 		proc    string
 		outputs map[string]string // program -> stdout
 		want    string
+		wantWin string // path handed to wslpath
 		wantErr error
 		anyErr  bool
 	}{
 		{
-			name:    "wsl",
+			name:    "wsl, cmd.exe output in UTF-16LE",
+			proc:    "microsoft-standard-WSL2",
+			outputs: map[string]string{"cmd.exe": utf16le("C:\\Users\\ana\r\n"), "wslpath": "/mnt/c/Users/ana\n"},
+			want:    "/mnt/c/Users/ana",
+			wantWin: "C:\\Users\\ana",
+		},
+		{
+			name:    "non-ASCII user name",
+			proc:    "microsoft-standard-WSL2",
+			outputs: map[string]string{"cmd.exe": utf16le("C:\\Users\\José Muñoz\r\n"), "wslpath": "/mnt/c/Users/José Muñoz\n"},
+			want:    "/mnt/c/Users/José Muñoz",
+			wantWin: "C:\\Users\\José Muñoz",
+		},
+		{
+			name:    "plain bytes output is still accepted",
 			proc:    "microsoft-standard-WSL2",
 			outputs: map[string]string{"cmd.exe": "C:\\Users\\ana\r\n", "wslpath": "/mnt/c/Users/ana\n"},
 			want:    "/mnt/c/Users/ana",
+			wantWin: "C:\\Users\\ana",
 		},
 		{
 			name:    "variable not expanded",
 			proc:    "microsoft-standard-WSL2",
-			outputs: map[string]string{"cmd.exe": "%USERPROFILE%\r\n", "wslpath": "/x"},
+			outputs: map[string]string{"cmd.exe": utf16le("%USERPROFILE%\r\n"), "wslpath": "/x"},
 			anyErr:  true,
 		},
 		{
@@ -218,7 +244,7 @@ func TestWindowsHome(t *testing.T) {
 			if got != tt.want {
 				t.Fatalf("WindowsHome = %q, want %q", got, tt.want)
 			}
-			if len(calls) != 2 || calls[0].dir != "/mnt/c" || calls[0].cmd != "cmd.exe /c echo %USERPROFILE%" || calls[1].cmd != "wslpath -u C:\\Users\\ana" {
+			if len(calls) != 2 || calls[0].dir != "/mnt/c" || calls[0].cmd != "cmd.exe /u /c echo %USERPROFILE%" || calls[1].cmd != "wslpath -u "+tt.wantWin {
 				t.Fatalf("unexpected commands: %+v", calls)
 			}
 		})
