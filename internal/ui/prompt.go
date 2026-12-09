@@ -39,6 +39,8 @@ type Option struct {
 
 // Prompter asks the user for missing data.
 type Prompter interface {
+	// Interactive reports whether questions can be answered at all.
+	Interactive() bool
 	Text(q Question) (string, error)
 	// Password reads a secret without echo. It returns bytes so that the
 	// caller can wipe them with clear() after use; callers must never log it.
@@ -76,6 +78,7 @@ func MissingError(q Question) error {
 	return UsageError(fmt.Sprintf("indícalo con %s", q.Flag), "falta un dato obligatorio: %s", q.Title)
 }
 
+func (NoInput) Interactive() bool                   { return false }
 func (NoInput) Text(q Question) (string, error)     { return "", MissingError(q) }
 func (NoInput) Password(q Question) ([]byte, error) { return nil, MissingError(q) }
 func (NoInput) Select(q Question, _ []Option) (string, error) {
@@ -100,6 +103,8 @@ type terminal struct {
 	// readPassword reads a line without echo from a terminal fd.
 	readPassword func(fd int) ([]byte, error)
 }
+
+func (t *terminal) Interactive() bool { return true }
 
 func (t *terminal) run(field huh.Field) error {
 	err := huh.NewForm(huh.NewGroup(field)).

@@ -8,12 +8,14 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
 	"github.com/letkode/bwkeyssh/internal/platform"
 	"github.com/letkode/bwkeyssh/internal/ui"
+	"github.com/letkode/bwkeyssh/internal/vault"
 )
 
 // GlobalOptions holds the flags shared by every command.
@@ -34,6 +36,10 @@ type app struct {
 	stderr   io.Writer
 	getenv   func(string) string
 	platform func() (platform.Platform, error)
+	// Tests replace these; nil means the real thing.
+	prompter     func() ui.Prompter
+	vaultFactory func() vault.Vault
+	clock        func() time.Time
 }
 
 // Execute runs the command line and returns the process exit code.
@@ -53,7 +59,11 @@ func (a *app) run(args []string) int {
 	root := newRootCmd(a)
 	root.SetArgs(args)
 	if err := root.Execute(); err != nil {
-		ui.PrintError(a.stderr, err)
+		if a.opts.Verbose {
+			ui.PrintErrorVerbose(a.stderr, err)
+		} else {
+			ui.PrintError(a.stderr, err)
+		}
 		return ui.ExitCode(err)
 	}
 	return ui.ExitOK
@@ -87,7 +97,7 @@ func newRootCmd(a *app) *cobra.Command {
 	pf.BoolVarP(&a.opts.Yes, "yes", "y", false, "asume \"sí\" en confirmaciones no destructivas")
 
 	localize(root)
-	root.AddCommand(newVersionCmd(a), newConfigCmd(a))
+	root.AddCommand(newVersionCmd(a), newConfigCmd(a), newKeysCmd(a), newLockCmd(a))
 	return root
 }
 

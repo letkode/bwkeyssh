@@ -151,3 +151,21 @@ func TestTerminalPasswordReadsBytesWithoutEcho(t *testing.T) {
 		t.Fatalf("prompt output = %q (the secret must never be echoed)", written)
 	}
 }
+
+func TestPrintError(t *testing.T) {
+	err := &UserError{Msg: "no se pudo", Hint: "reintenta", Err: errors.New("technical cause")}
+	var plain, verbose bytes.Buffer
+	PrintError(&plain, err)
+	PrintErrorVerbose(&verbose, err)
+	if want := "Error: no se pudo\nSugerencia: reintenta\n"; plain.String() != want {
+		t.Fatalf("PrintError = %q, want %q", plain.String(), want)
+	}
+	if want := "Error: no se pudo\nDetalle: technical cause\nSugerencia: reintenta\n"; verbose.String() != want {
+		t.Fatalf("PrintErrorVerbose = %q, want %q", verbose.String(), want)
+	}
+	var other bytes.Buffer
+	PrintError(&other, errors.New("plain failure"))
+	if other.String() != "Error: plain failure\n" {
+		t.Fatalf("plain error = %q", other.String())
+	}
+}

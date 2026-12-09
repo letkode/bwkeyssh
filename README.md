@@ -4,7 +4,7 @@ Llaves SSH en Bitwarden, sin llaves privadas en el disco.
 
 `bwkeyssh` prepara el equipo para que **Bitwarden** guarde las llaves SSH y su **app de escritorio** actúe como agente que firma las conexiones. Funciona igual en Windows, WSL (Ubuntu), Linux y macOS. No reemplaza a Bitwarden: migra llaves hacia la bóveda, genera los `.pub`, administra la configuración SSH y conecta WSL con el agente de Windows.
 
-> **Estado:** en desarrollo (fase F0 terminada). Hoy están disponibles `version` y `config`. El avance por fases está en [`PLAN.md`](PLAN.md) y los cambios en [`CHANGELOG.md`](CHANGELOG.md).
+> **Estado:** en desarrollo (fases F0 y F1 terminadas). Hoy están disponibles `version`, `config`, `keys` y `lock`. El avance por fases está en [`PLAN.md`](PLAN.md) y los cambios en [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
@@ -123,7 +123,7 @@ organization = "Mi Empresa"
 collection   = "Servidores"
 ```
 
-También se puede activar para un solo comando con `--org` / `--collection` (disponible desde la fase F1).
+También se puede activar para un solo comando con `--org` / `--collection` (en `keys import`). Los nombres de organización y colección se resuelven a su ID con `bw`; una llave de organización necesita una colección.
 
 ### Variables de entorno
 
@@ -171,7 +171,7 @@ export.format           = "pem"         variable BWKEYSSH_EXPORT_FORMAT
 | `--config <ruta>` | Usa otro archivo de configuración. |
 | `--no-input` | Nunca pregunta: si falta un dato, falla indicando la opción que lo da. Sin terminal se comporta igual. |
 | `--json` | Salida en JSON en los comandos que lo admiten. |
-| `-v`, `--verbose` | Más detalle. |
+| `-v`, `--verbose` | Más detalle (en los errores, también la causa técnica). |
 | `-y`, `--yes` | Asume "sí" en confirmaciones **no destructivas**. |
 
 `bwkeyssh <comando> --help` muestra la ayuda de cada comando con ejemplos.
@@ -183,8 +183,61 @@ export.format           = "pem"         variable BWKEYSSH_EXPORT_FORMAT
 | `bwkeyssh version [--json]` | Nombre, versión y commit. |
 | `bwkeyssh config show [--json]` | Configuración efectiva y origen de cada valor. |
 | `bwkeyssh config path` | Ruta del archivo de configuración. |
+| `bwkeyssh keys list [--scope] [--json]` | Llaves SSH de Bitwarden: nombre, tipo, huella y alcance. |
+| `bwkeyssh keys pub [nombres...] [-a] [-d carpeta...]` | Escribe los `.pub` de las llaves. |
+| `bwkeyssh keys import [rutas...]` | Importa llaves privadas de archivos o carpetas a Bitwarden. |
+| `bwkeyssh keys export <nombre> -f openssh\|pem\|ppk` | Exporta una llave a un archivo (único comando que escribe una llave privada en disco). |
+| `bwkeyssh keys default [nombre]` | Muestra o cambia `keys.default_key`. |
+| `bwkeyssh lock` | Bloquea Bitwarden y borra la sesión guardada. |
 
-Los comandos de llaves (`keys`), hosts (`host`, `connect`), agente (`setup`, `doctor`, `bridge`) y el resto llegan en las fases F1 a F3 (ver [`PLAN.md`](PLAN.md)).
+Los comandos de hosts (`host`, `connect`), agente (`setup`, `doctor`, `bridge`) y el resto llegan en las fases F2 y F3 (ver [`PLAN.md`](PLAN.md)).
+
+### Trabajar con las llaves
+
+**Sesión de Bitwarden.** Los comandos de `keys` desbloquean la bóveda con el CLI `bw`: piden la contraseña maestra solo si no hay una sesión válida y la guardan en memoria temporal del usuario (`$XDG_RUNTIME_DIR/bwkeyssh/session` en Linux/WSL, `$TMPDIR` en macOS, `%LOCALAPPDATA%\Temp\bwkeyssh\session` en Windows; carpeta `0700`, archivo `0600`; nunca en un perfil de shell). Se desactiva con `session.cache = false` o `BWKEYSSH_NO_SESSION_CACHE=1`. `bwkeyssh lock` la borra. Sin terminal (o con `--no-input`) no se puede pedir la contraseña: usa `bw unlock` y exporta `BW_SESSION`. `bw` se ejecuta siempre con `NODE_OPTIONS="--dns-result-order=ipv4first --no-network-family-autoselection"` (evita los `ETIMEDOUT` de Node en WSL) salvo que ya tengas `NODE_OPTIONS` definida; `sync`, `create` y `edit` se reintentan hasta 4 veces ante fallos de red.
+
+**Importar llaves a Bitwarden**
+
+```bash
+bwkeyssh keys import ~/.ssh --dry-run        # ver qué haría, sin crear nada
+bwkeyssh keys import ~/.ssh                  # importar (pide passphrase si una llave la tiene)
+bwkeyssh keys import ~/respaldo --remove-originals
+```
+
+- Lee OpenSSH, PEM (PKCS#1, SEC1, PKCS#8, también cifrado) y PuTTY PPK v2/v3, con finales de línea CRLF y BOM.
+- Antes de crear nada **sincroniza**; si no puede, se detiene sin modificar nada (sin sincronizar no se sabe qué existe y se crearían duplicados).
+- Compara por **huella**: la misma llave en varios formatos se agrupa (el primer archivo, en orden alfabético, da el nombre; se quitan `.pem`, `.ppk` y `.key`). Cada archivo termina como `IMPORTADA`, `YA EXISTE`, `DUPLICADA de X`, `OMITIDA` (llave pública, certificado, no es una llave) o `FALLÓ`, y se muestran los totales. Repetir el comando no crea nada nuevo.
+- En Bitwarden la llave se guarda como elemento «llave SSH» llamado `<bitwarden.item_prefix><nombre>` (por defecto `SSH - nombre`), en formato OpenSSH **sin passphrase** (la protección es la bóveda), con las notas `Importada el <fecha>` y `Config: IdentityFile ~/.ssh/<nombre>.pub`.
+- Sin terminal, las llaves cifradas necesitan `--passphrase-file <archivo>`.
+- `--org <nombre|id> --collection <nombre|id>` importan a una colección de la organización (ver «Llaves de organización»).
+- `--remove-originals` borra (sobrescribiendo con ceros antes) solo los archivos cuya llave quedó **confirmada en Bitwarden tras un nuevo `sync`**; los `.pub`, certificados y archivos omitidos no se tocan. Con `--dry-run` no borra nada.
+
+**Escribir los `.pub`**
+
+```bash
+bwkeyssh keys pub mi-servidor        # un archivo ~/.ssh/mi-servidor.pub (el nombre no distingue mayúsculas; ".pub" es opcional)
+bwkeyssh keys pub -a                 # todas
+bwkeyssh keys pub -a -d ./pubs       # en otra carpeta (se puede repetir -d)
+```
+
+Destino por defecto (`keys.pub_dirs = ["auto"]`): `~/.ssh` y, en WSL, también la `.ssh` de Windows. Un `.pub` idéntico (ignorando CRLF) no se reescribe; uno distinto se respalda como `<archivo>.bak-<fecha>` antes de reemplazarlo.
+
+**Exportar una llave (solo cuando una herramienta lo exige)**
+
+```bash
+bwkeyssh keys export mi-servidor -f ppk -o ~/Descargas                  # pide una passphrase para cifrar el archivo
+bwkeyssh keys export mi-servidor -f pem --no-passphrase
+bwkeyssh keys export mi-servidor -f ppk --ppk-version 2 --passphrase-file ./pass.txt
+```
+
+Formatos: `openssh`; `pem` (RSA → PKCS#1, ECDSA → SEC1, Ed25519 → PKCS#8); `ppk` (PuTTY/WinSCP/FileZilla, versión 3 por defecto, 2 con `--ppk-version 2`). El archivo queda con permisos `0600`, pregunta antes de sobrescribir (`--force` para no preguntar) y avisa si la carpeta está en el disco de Windows desde WSL. **Borra la copia cuando la herramienta ya no la necesite.**
+
+**Llave por defecto**
+
+```bash
+bwkeyssh keys default                # muestra la llave por defecto y su origen
+bwkeyssh keys default id_ed25519     # la guarda en config.toml, cambiando solo esa línea (respaldo .bak-<fecha>)
+```
 
 ### Códigos de salida
 
@@ -216,7 +269,7 @@ docker compose run --rm dev            # shell dentro del contenedor
 | `make test` | `go test ./...` |
 | `make lint` | `golangci-lint run` |
 | `make vuln` | `govulncheck ./...` |
-| `make testdata` | Regenera `testdata/keys` (fase F1). |
+| `make testdata` | Regenera `testdata/keys`: llaves de prueba en todos los formatos y `manifest.json` con la huella esperada (necesita `ssh-keygen`, `puttygen` y `openssl`; ya están en el contenedor). |
 
 La CI (`.github/workflows/ci.yml`) compila, prueba y pasa lint y govulncheck en Ubuntu, Windows y macOS. Un tag `vX.Y.Z` dispara `release.yml`, que publica los binarios con GoReleaser. Antes de crear el tag, pasa la sección `[Unreleased]` de `CHANGELOG.md` a la nueva versión.
 

@@ -6,6 +6,21 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Agregado
+
+- `keys list [--scope] [--json]`: llaves SSH de Bitwarden (nombre sin prefijo, tipo, huella, alcance).
+- `keys pub [nombres...] [-a] [-d carpeta...]`: escribe los `.pub` (en WSL, también en Windows); no reescribe los idénticos y respalda los distintos.
+- `keys import [rutas...]`: importa llaves OpenSSH, PEM (PKCS#1, SEC1, PKCS#8 plano y cifrado) y PPK v2/v3 a Bitwarden; sincroniza antes y se detiene si no puede; agrupa duplicados por huella; `--dry-run`, `--org`/`--collection`, `--passphrase-file` y `--remove-originals` (solo borra lo confirmado en Bitwarden tras un nuevo `sync`).
+- `keys export <nombre> -f openssh|pem|ppk`: exporta una llave con permisos `0600` (passphrase opcional, PPK v2/v3), con confirmación antes de sobrescribir.
+- `keys default [nombre]`: muestra o cambia `keys.default_key` editando solo esa línea del `config.toml`.
+- `lock`: bloquea Bitwarden y borra la sesión guardada.
+- Sesión de `bw` en memoria temporal del usuario (carpeta `0700`, archivo `0600`; ACL con `icacls` en Windows), validada con `bw status`; reintentos (hasta 4) de `sync`, `create` y `edit`; `NODE_OPTIONS` para `bw`; la contraseña y el JSON de las llaves nunca viajan como argumentos.
+- Datos de prueba (`make testdata`) en todos los formatos, con `manifest.json`.
+
+### Cambiado
+
+- Los errores muestran solo el mensaje y la sugerencia; la causa técnica aparece con `--verbose`.
+
 ## [0.0.2] - 2026-12-09
 
 Correcciones de la revisión de F0 y documentación. También valida el nuevo flujo de release.

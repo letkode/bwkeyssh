@@ -52,14 +52,32 @@ func ExitCode(err error) int {
 	return ExitError
 }
 
-// PrintError writes err for the user, with its hint when it has one.
+// PrintError writes err for the user: the message and, when there is one,
+// the hint. The technical cause wrapped inside a UserError is left out; use
+// PrintErrorVerbose to see it.
 func PrintError(w io.Writer, err error) {
+	printError(w, err, false)
+}
+
+// PrintErrorVerbose is PrintError plus the technical cause of a UserError.
+func PrintErrorVerbose(w io.Writer, err error) {
+	printError(w, err, true)
+}
+
+func printError(w io.Writer, err error, verbose bool) {
 	if err == nil {
 		return
 	}
-	_, _ = fmt.Fprintf(w, "Error: %s\n", err)
 	var ue *UserError
-	if errors.As(err, &ue) && ue.Hint != "" {
+	if !errors.As(err, &ue) {
+		_, _ = fmt.Fprintf(w, "Error: %s\n", err)
+		return
+	}
+	_, _ = fmt.Fprintf(w, "Error: %s\n", ue.Msg)
+	if verbose && ue.Err != nil {
+		_, _ = fmt.Fprintf(w, "Detalle: %s\n", ue.Err)
+	}
+	if ue.Hint != "" {
 		_, _ = fmt.Fprintf(w, "Sugerencia: %s\n", ue.Hint)
 	}
 }

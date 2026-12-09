@@ -21,6 +21,9 @@ type Vault struct {
 	// Collections maps organization ID, then collection name, to ID.
 	Collections map[string]map[string]string
 
+	// FailSyncOnCall makes only the Nth Sync (1-based) fail; 0 disables it.
+	FailSyncOnCall int
+
 	// Errors to return from the matching call.
 	UnlockErr, SyncErr, CreateErr, UpdateErr error
 
@@ -29,7 +32,8 @@ type Vault struct {
 	// Created holds every NewItem passed to CreateSSHKey.
 	Created []vault.NewItem
 
-	nextID int
+	nextID    int
+	syncCalls int
 }
 
 var _ vault.Vault = (*Vault)(nil)
@@ -56,7 +60,11 @@ func (v *Vault) Unlock(context.Context) error {
 // Sync implements vault.Vault.
 func (v *Vault) Sync(context.Context) error {
 	v.record("Sync")
-	if v.SyncErr != nil {
+	v.syncCalls++
+	if v.SyncErr != nil || (v.FailSyncOnCall > 0 && v.syncCalls == v.FailSyncOnCall) {
+		if v.SyncErr == nil {
+			return fmt.Errorf("%w: network down", vault.ErrSyncFailed)
+		}
 		return fmt.Errorf("%w: %w", vault.ErrSyncFailed, v.SyncErr)
 	}
 	v.Items = append(v.Items, v.Remote...)
