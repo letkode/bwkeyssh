@@ -47,7 +47,7 @@ gen_openssh() {
       ssh-keygen -q -t ecdsa -b 256 -N "" -C "testkey-$id" -f "$work/$id"
       ;;
   esac
-  ssh-keygen -y -f "$work/$id" | sed "s/\$/ testkey-$id/" >"$work/$id.pub"
+  ssh-keygen -y -f "$work/$id" >"$work/$id.pub"
 }
 
 emit_key() {
