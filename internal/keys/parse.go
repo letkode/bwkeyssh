@@ -51,6 +51,11 @@ func parsePEM(data []byte, format Format, pass PassphraseFunc) (crypto.Signer, s
 			return nil, "", fmt.Errorf("read passphrase: %w", perr)
 		}
 		defer clear(password)
+		if len(password) == 0 {
+			// An encrypted key never has an empty passphrase; x/crypto
+			// would fail with an unfriendly "empty password" error.
+			return nil, "", ErrWrongPassphrase
+		}
 		raw, err = ssh.ParseRawPrivateKeyWithPassphrase(text, password)
 		if err != nil && (errors.Is(err, x509.IncorrectPasswordError) || strings.Contains(err.Error(), "incorrect passphrase")) {
 			return nil, "", ErrWrongPassphrase

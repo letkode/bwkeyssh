@@ -127,6 +127,9 @@ func TestParsePassphraseErrors(t *testing.T) {
 			if _, _, err := Parse(data, passFunc("wrong "+e.Passphrase, &calls)); !errors.Is(err, ErrWrongPassphrase) {
 				t.Fatalf("wrong passphrase: err = %v, want ErrWrongPassphrase", err)
 			}
+			if _, _, err := Parse(data, passFunc("", &calls)); !errors.Is(err, ErrWrongPassphrase) {
+				t.Fatalf("empty passphrase: err = %v, want ErrWrongPassphrase", err)
+			}
 		})
 	}
 }
