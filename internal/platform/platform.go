@@ -156,7 +156,8 @@ func (s *system) CacheDir() (string, error) {
 		if rt := s.env.Getenv("XDG_RUNTIME_DIR"); rt != "" {
 			return filepath.Join(rt, buildinfo.Name), nil
 		}
-		rt := filepath.Join("/run/user", strconv.Itoa(s.env.UID))
+		// Unix-only path: keep forward slashes whatever the host separator.
+		rt := "/run/user/" + strconv.Itoa(s.env.UID)
 		if fi, err := s.env.Stat(rt); err == nil && fi.IsDir() {
 			return filepath.Join(rt, buildinfo.Name), nil
 		}
