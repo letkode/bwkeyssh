@@ -6,11 +6,13 @@ package cli
 import (
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
+	"github.com/letkode/bwkeyssh/internal/platform"
 	"github.com/letkode/bwkeyssh/internal/ui"
 )
 
@@ -23,21 +25,35 @@ type GlobalOptions struct {
 	Yes        bool
 }
 
-// app carries the global options and the process streams to the commands.
+// app carries the global options, the process streams and the system
+// dependencies to the commands. Tests replace getenv and platform.
 type app struct {
-	opts   GlobalOptions
-	stdin  io.Reader
-	stdout io.Writer
-	stderr io.Writer
+	opts     GlobalOptions
+	stdin    io.Reader
+	stdout   io.Writer
+	stderr   io.Writer
+	getenv   func(string) string
+	platform func() (platform.Platform, error)
 }
 
 // Execute runs the command line and returns the process exit code.
 func Execute(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	a := &app{stdin: stdin, stdout: stdout, stderr: stderr}
+	return newApp(stdin, stdout, stderr).run(args)
+}
+
+func newApp(stdin io.Reader, stdout, stderr io.Writer) *app {
+	return &app{
+		stdin: stdin, stdout: stdout, stderr: stderr,
+		getenv:   os.Getenv,
+		platform: platform.Current,
+	}
+}
+
+func (a *app) run(args []string) int {
 	root := newRootCmd(a)
 	root.SetArgs(args)
 	if err := root.Execute(); err != nil {
-		ui.PrintError(stderr, err)
+		ui.PrintError(a.stderr, err)
 		return ui.ExitCode(err)
 	}
 	return ui.ExitOK
@@ -71,7 +87,7 @@ func newRootCmd(a *app) *cobra.Command {
 	pf.BoolVarP(&a.opts.Yes, "yes", "y", false, "asume \"sí\" en confirmaciones no destructivas")
 
 	localize(root)
-	root.AddCommand(newVersionCmd(a))
+	root.AddCommand(newVersionCmd(a), newConfigCmd(a))
 	return root
 }
 

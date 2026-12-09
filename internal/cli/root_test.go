@@ -7,14 +7,26 @@ import (
 	"testing"
 
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
+	"github.com/letkode/bwkeyssh/internal/platform"
 	"github.com/letkode/bwkeyssh/internal/ui"
 )
 
-// run executes the CLI with args and returns exit code, stdout and stderr.
+// run executes the CLI with args, an empty environment and a fake platform
+// whose config folder is a temporary folder.
 func run(t *testing.T, args ...string) (int, string, string) {
 	t.Helper()
+	return runEnv(t, &platform.Static{KindValue: platform.Linux, Config: t.TempDir()}, nil, args...)
+}
+
+// runEnv executes the CLI with the given platform and environment and
+// returns exit code, stdout and stderr.
+func runEnv(t *testing.T, p platform.Platform, env map[string]string, args ...string) (int, string, string) {
+	t.Helper()
 	var out, errOut bytes.Buffer
-	code := Execute(args, strings.NewReader(""), &out, &errOut)
+	a := newApp(strings.NewReader(""), &out, &errOut)
+	a.getenv = func(k string) string { return env[k] }
+	a.platform = func() (platform.Platform, error) { return p, nil }
+	code := a.run(args)
 	return code, out.String(), errOut.String()
 }
 

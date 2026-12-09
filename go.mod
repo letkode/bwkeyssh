@@ -3,6 +3,7 @@ module github.com/letkode/bwkeyssh
 go 1.26.0
 
 require (
+	github.com/BurntSushi/toml v1.6.0
 	github.com/charmbracelet/huh v1.0.1
 	github.com/spf13/cobra v1.10.2
 	golang.org/x/term v0.48.0

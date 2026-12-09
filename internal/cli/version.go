@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -17,9 +16,7 @@ func newVersionCmd(a *app) *cobra.Command {
 		Args:    noArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			if a.opts.JSON {
-				enc := json.NewEncoder(a.stdout)
-				enc.SetIndent("", "  ")
-				return enc.Encode(map[string]string{
+				return writeJSON(a.stdout, map[string]string{
 					"name":    buildinfo.Name,
 					"version": buildinfo.Version,
 					"commit":  buildinfo.Commit,
