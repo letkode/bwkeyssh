@@ -149,7 +149,7 @@ Reglas de dependencia entre paquetes: `cli` puede usar todos; `vault` puede usar
   - Acepta: sin terminal y con dato faltante → error con el flag requerido, código 2.
 - [x] **T0.5 Plataforma.** Paquete `platform`: detectar Windows, WSL (`/proc/version` contiene `microsoft`), Linux, macOS; rutas de `~/.ssh`, configuración y caché; en WSL, la carpeta de usuario de Windows (`cmd.exe /c echo %USERPROFILE%` + `wslpath`, ejecutado desde `/mnt/c`).
   - Acepta: pruebas con plataforma falsa; en WSL real, la ruta de Windows se detecta.
-- [ ] **T0.6 CI y release.** `ci.yml` (build, test, vet, golangci-lint, govulncheck en los tres SO) y `release.yml` con GoReleaser para `windows/{amd64,arm64}`, `linux/{amd64,arm64}`, `darwin/{amd64,arm64}` y checksums.
+- [x] **T0.6 CI y release.** `ci.yml` (build, test, vet, golangci-lint, govulncheck en los tres SO) y `release.yml` con GoReleaser para `windows/{amd64,arm64}`, `linux/{amd64,arm64}`, `darwin/{amd64,arm64}` y checksums.
   - Acepta: CI en verde; un tag `v0.0.1` de prueba produce los binarios.
 
 **Fin de F0:** detenerse y resumir.
@@ -368,10 +368,19 @@ socket = "auto"
 **Para el humano:**
 
 - [x] Nombre del comando: `bwkeyssh` (libre en GitHub al 2026-12-08).
-- [ ] Owner y visibilidad del repositorio (define si se puede publicar en `winget`).
+- [x] Owner y visibilidad del repositorio: `github.com/letkode/bwkeyssh`, **privado** por ahora (2026-12-09). Publicar en `winget` exige hacerlo público.
 - [ ] ¿Se permiten llaves compartidas en colecciones de organización, o solo personales?
 - [ ] Versión mínima soportada de Bitwarden escritorio y del CLI `bw`.
 
 **Hallazgos del agente durante la implementación** (agregar aquí con evidencia):
 
-- _(vacío)_
+- **F0 — entorno.** El equipo de desarrollo no tiene Go: todo se ejecuta en el contenedor de `docker-compose.yml` (Go 1.27, golangci-lint v2, govulncheck, `ssh-keygen`, `puttygen`). Uso: `make docker T="test lint vuln"`. El compose usa `network_mode: bridge` porque el host no tiene pools de red libres para crear una red por proyecto.
+- **F0 — `toml`:** los errores de tipo (`ppk_version = "tres"`) no son `toml.ParseError`; la línea solo viene en el texto (`toml: line 3 (last key ...)`). `config` la extrae con una expresión regular (prueba `TestFileErrors/wrong_type`).
+- **F0 — CI en Windows:** el checkout convertía a CRLF y `gofmt` fallaba. `.gitattributes` fuerza LF y deja `testdata/**` sin conversión (T1.1 necesita archivos CRLF y con BOM).
+- **F0 — decisiones tomadas (revisables):**
+  - Orden: T0.4 y T0.5 antes de T0.3, porque `config path` necesita las rutas de `platform` y los errores de `ui`.
+  - `TestNoHardcodedName` ignora los `.md` (documentación) y las apariciones de la ruta del módulo (`github.com/letkode/bwkeyssh`, inevitable en los `import`). El `Makefile` deriva el nombre de `go.mod`.
+  - Variables de entorno: `BWKEYSSH_<SECCIÓN>_<CLAVE>` (p. ej. `BWKEYSSH_BITWARDEN_SCOPE`); listas separadas por comas; `BWKEYSSH_CONFIG` apunta al archivo; `BWKEYSSH_NO_SESSION_CACHE=1` ya fuerza `session.cache = false`.
+  - Una clave desconocida en el TOML es un error (evita erratas silenciosas). Se respeta `XDG_CONFIG_HOME` en Linux/WSL/macOS.
+  - El release publica binarios sueltos (`bwkeyssh_<os>_<arch>[.exe]`) y `checksums.txt`, sin archivos comprimidos, para que `update` y el setup de WSL los usen directamente.
+  - Pendiente de verificación manual: en un WSL real, `TestWindowsHomeRealWSL` (se salta fuera de WSL).
