@@ -1,0 +1,223 @@
+# bwkeyssh
+
+Llaves SSH en Bitwarden, sin llaves privadas en el disco.
+
+`bwkeyssh` prepara el equipo para que **Bitwarden** guarde las llaves SSH y su **app de escritorio** actúe como agente que firma las conexiones. Funciona igual en Windows, WSL (Ubuntu), Linux y macOS. No reemplaza a Bitwarden: migra llaves hacia la bóveda, genera los `.pub`, administra la configuración SSH y conecta WSL con el agente de Windows.
+
+> **Estado:** en desarrollo (fase F0 terminada). Hoy están disponibles `version` y `config`. El avance por fases está en [`PLAN.md`](PLAN.md) y los cambios en [`CHANGELOG.md`](CHANGELOG.md).
+
+---
+
+## Requisitos
+
+| Componente | Versión mínima | Notas |
+|---|---|---|
+| Bitwarden escritorio | **2025.1.2** | Con el agente SSH activado (Ajustes → *Habilitar agente SSH*). En macOS, la versión de la App Store no trae el agente: instala el `.dmg` del sitio de Bitwarden. |
+| CLI de Bitwarden (`bw`) | **2025.1.2** | Con la sesión iniciada (`bw login`). |
+| `ssh` | la del sistema | OpenSSH. |
+
+Con versiones menores, `bwkeyssh setup` y `bwkeyssh doctor` mostrarán un aviso (disponible en la fase F3). No hace falta nada más: ni `jq`, ni `puttygen`, ni `socat`, ni `npiperelay`.
+
+## Instalación
+
+Cada release publica un binario por plataforma y un `checksums.txt`:
+
+| Sistema | Archivo |
+|---|---|
+| Linux / WSL (Intel/AMD) | `bwkeyssh_linux_amd64` |
+| Linux / WSL (ARM) | `bwkeyssh_linux_arm64` |
+| macOS (Intel) | `bwkeyssh_darwin_amd64` |
+| macOS (Apple Silicon) | `bwkeyssh_darwin_arm64` |
+| Windows (Intel/AMD) | `bwkeyssh_windows_amd64.exe` |
+| Windows (ARM) | `bwkeyssh_windows_arm64.exe` |
+
+El repositorio es privado, así que la descarga se hace con [`gh`](https://cli.github.com/) autenticado con una cuenta con acceso a `letkode`.
+
+**Linux, WSL y macOS:**
+
+```bash
+gh release download -R letkode/bwkeyssh -p 'bwkeyssh_linux_amd64' -p checksums.txt
+sha256sum -c --ignore-missing checksums.txt      # en macOS: shasum -a 256 -c --ignore-missing checksums.txt
+install -m 0755 bwkeyssh_linux_amd64 ~/.local/bin/bwkeyssh
+bwkeyssh version
+```
+
+**Windows (PowerShell):**
+
+```powershell
+gh release download -R letkode/bwkeyssh -p 'bwkeyssh_windows_amd64.exe' -p checksums.txt
+(Get-FileHash .\bwkeyssh_windows_amd64.exe -Algorithm SHA256).Hash   # compáralo con checksums.txt
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\bwkeyssh\bin" | Out-Null
+Move-Item .\bwkeyssh_windows_amd64.exe "$env:LOCALAPPDATA\bwkeyssh\bin\bwkeyssh.exe"
+# Agrega $env:LOCALAPPDATA\bwkeyssh\bin al PATH del usuario y abre una terminal nueva.
+bwkeyssh version
+```
+
+---
+
+## Configuración
+
+`bwkeyssh` funciona sin archivo de configuración: si no existe, usa los valores por defecto. Solo hace falta crearlo para cambiar algo.
+
+### Dónde está el archivo
+
+| Sistema | Ruta |
+|---|---|
+| Linux, WSL, macOS | `~/.config/bwkeyssh/config.toml` (o `$XDG_CONFIG_HOME/bwkeyssh/config.toml` si está definida) |
+| Windows | `%APPDATA%\bwkeyssh\config.toml` |
+
+Para otra ruta: la opción `--config <ruta>` o la variable `BWKEYSSH_CONFIG`.
+
+```bash
+bwkeyssh config path         # muestra la ruta que se está usando
+bwkeyssh config show         # valor efectivo de cada clave y de dónde sale
+bwkeyssh config show --json  # lo mismo, para scripts
+```
+
+### Crear el archivo
+
+```bash
+mkdir -p ~/.config/bwkeyssh
+$EDITOR "$(bwkeyssh config path)"
+```
+
+Ejemplo con todos los valores por defecto (copia solo las claves que quieras cambiar):
+
+```toml
+[bitwarden]
+server       = ""           # vacío = bitwarden.com; para un servidor propio, su URL
+item_prefix  = "SSH - "     # prefijo del nombre de los elementos SSH en la bóveda
+scope        = "personal"   # personal | org | all
+organization = ""           # organización (solo con scope org o all)
+collection   = ""           # colección dentro de la organización
+
+[keys]
+default_key = "id_ed25519"  # llave por defecto para connect y host add
+pub_dirs    = ["auto"]      # dónde escribir los .pub; auto = ~/.ssh (+ .ssh de Windows desde WSL)
+import_dir  = ""            # carpeta por defecto de keys import
+
+[export]
+format      = "openssh"     # openssh | pem | ppk
+ppk_version = 3             # 2 | 3
+
+[session]
+cache = true                # guarda la sesión de bw en memoria temporal (nunca en el perfil ni en disco persistente)
+
+[ssh]
+pubkey_unbound = true       # escribe "PubkeyAuthentication unbound" en los hosts administrados
+
+[agent]
+socket = "auto"             # auto = el socket o pipe del agente de cada plataforma
+```
+
+El archivo acepta finales de línea CRLF y BOM (archivos editados en Windows). Una clave desconocida o un valor no permitido es un error que indica la línea o la clave. Así una errata no pasa en silencio.
+
+### Llaves de organización (opcional)
+
+Por defecto `bwkeyssh` trabaja **solo con las llaves personales** de la bóveda. Para usar llaves compartidas en una colección de organización hay que activarlo explícitamente:
+
+```toml
+[bitwarden]
+scope        = "org"        # o "all" para personales y de organización
+organization = "Mi Empresa"
+collection   = "Servidores"
+```
+
+También se puede activar para un solo comando con `--org` / `--collection` (disponible desde la fase F1).
+
+### Variables de entorno
+
+Cada clave tiene su variable: `BWKEYSSH_<SECCIÓN>_<CLAVE>` en mayúsculas.
+
+| Variable | Clave |
+|---|---|
+| `BWKEYSSH_BITWARDEN_SERVER` | `bitwarden.server` |
+| `BWKEYSSH_BITWARDEN_ITEM_PREFIX` | `bitwarden.item_prefix` |
+| `BWKEYSSH_BITWARDEN_SCOPE` | `bitwarden.scope` |
+| `BWKEYSSH_BITWARDEN_ORGANIZATION` | `bitwarden.organization` |
+| `BWKEYSSH_BITWARDEN_COLLECTION` | `bitwarden.collection` |
+| `BWKEYSSH_KEYS_DEFAULT_KEY` | `keys.default_key` |
+| `BWKEYSSH_KEYS_PUB_DIRS` | `keys.pub_dirs` (separadas por comas: `~/.ssh,/mnt/c/Users/ana/.ssh`) |
+| `BWKEYSSH_KEYS_IMPORT_DIR` | `keys.import_dir` |
+| `BWKEYSSH_EXPORT_FORMAT` | `export.format` |
+| `BWKEYSSH_EXPORT_PPK_VERSION` | `export.ppk_version` |
+| `BWKEYSSH_SESSION_CACHE` | `session.cache` (`true`/`false`) |
+| `BWKEYSSH_SSH_PUBKEY_UNBOUND` | `ssh.pubkey_unbound` (`true`/`false`) |
+| `BWKEYSSH_AGENT_SOCKET` | `agent.socket` |
+| `BWKEYSSH_CONFIG` | ruta del archivo de configuración |
+| `BWKEYSSH_NO_SESSION_CACHE=1` | fuerza `session.cache = false` |
+
+### Precedencia
+
+De mayor a menor: **opciones de la línea de comandos > variables de entorno > archivo > valores por defecto**. `bwkeyssh config show` indica el origen de cada valor:
+
+```text
+$ BWKEYSSH_EXPORT_FORMAT=pem bwkeyssh config show
+Archivo: /home/ana/.config/bwkeyssh/config.toml (no existe: se usan los valores por defecto)
+
+bitwarden.scope         = "personal"    por defecto
+export.format           = "pem"         variable BWKEYSSH_EXPORT_FORMAT
+...
+```
+
+---
+
+## Uso
+
+### Opciones globales
+
+| Opción | Efecto |
+|---|---|
+| `--config <ruta>` | Usa otro archivo de configuración. |
+| `--no-input` | Nunca pregunta: si falta un dato, falla indicando la opción que lo da. Sin terminal se comporta igual. |
+| `--json` | Salida en JSON en los comandos que lo admiten. |
+| `-v`, `--verbose` | Más detalle. |
+| `-y`, `--yes` | Asume "sí" en confirmaciones **no destructivas**. |
+
+`bwkeyssh <comando> --help` muestra la ayuda de cada comando con ejemplos.
+
+### Comandos disponibles
+
+| Comando | Qué hace |
+|---|---|
+| `bwkeyssh version [--json]` | Nombre, versión y commit. |
+| `bwkeyssh config show [--json]` | Configuración efectiva y origen de cada valor. |
+| `bwkeyssh config path` | Ruta del archivo de configuración. |
+
+Los comandos de llaves (`keys`), hosts (`host`, `connect`), agente (`setup`, `doctor`, `bridge`) y el resto llegan en las fases F1 a F3 (ver [`PLAN.md`](PLAN.md)).
+
+### Códigos de salida
+
+| Código | Significado |
+|---|---|
+| 0 | Correcto |
+| 1 | Error general |
+| 2 | Uso incorrecto (opción o argumento inválido, dato faltante sin terminal) |
+| 3 | Bitwarden bloqueado o sin sesión |
+| 4 | Agente SSH no disponible |
+
+---
+
+## Desarrollo
+
+El entorno de desarrollo corre en Docker (Go, golangci-lint, govulncheck, `ssh-keygen` y `puttygen`); no hace falta instalar Go en el equipo.
+
+```bash
+# Una vez: construir la imagen con tu usuario para que los archivos queden a tu nombre
+DEV_UID=$(id -u) DEV_GID=$(id -g) docker compose build
+
+make docker T="build test lint vuln"   # compilar, probar, lint y vulnerabilidades
+docker compose run --rm dev            # shell dentro del contenedor
+```
+
+| Objetivo | Qué hace |
+|---|---|
+| `make build` | Compila `bin/bwkeyssh` y `bin/bwkeyssh.exe`. |
+| `make test` | `go test ./...` |
+| `make lint` | `golangci-lint run` |
+| `make vuln` | `govulncheck ./...` |
+| `make testdata` | Regenera `testdata/keys` (fase F1). |
+
+La CI (`.github/workflows/ci.yml`) compila, prueba y pasa lint y govulncheck en Ubuntu, Windows y macOS. Un tag `vX.Y.Z` dispara `release.yml`, que publica los binarios con GoReleaser. Antes de crear el tag, pasa la sección `[Unreleased]` de `CHANGELOG.md` a la nueva versión.
+
+Las reglas del proyecto (nada de llaves privadas en disco, mensajes en español, etc.) están en [`CLAUDE.md`](CLAUDE.md) y la sección 3 de [`PLAN.md`](PLAN.md).

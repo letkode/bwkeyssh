@@ -10,6 +10,7 @@ CLI en Go (`bwkeyssh`) para usar Bitwarden como gestor y agente de llaves SSH en
 
 - Trabaja según `PLAN.md`, **una fase a la vez** y en el orden de las tareas.
 - Al terminar una tarea: pruebas, vet, lint y vulncheck en verde, y marca su casilla en `PLAN.md`.
+- Cada tarea actualiza `README.md` (si cambia instalación, configuración o uso) y agrega su entrada en `CHANGELOG.md` bajo `[Unreleased]`. Al publicar un tag, esa sección pasa a la versión con su fecha.
 - **Al terminar una fase, detente** y entrega un resumen. No empieces la siguiente sin aprobación.
 - Si necesitas cambiar el alcance, una restricción o una decisión del plan, **pregunta primero**.
 - Lo que descubras que contradiga el plan va en `PLAN.md` → sección 12, con evidencia.
@@ -22,6 +23,7 @@ make test         # go test ./...
 make lint         # golangci-lint run
 make vuln         # govulncheck ./...
 make testdata     # regenera testdata/keys (requiere ssh-keygen y puttygen)
+make docker T="test lint vuln"   # lo mismo dentro del contenedor de desarrollo (el host no tiene Go)
 ```
 
 Antes de dar una tarea por terminada: `make test lint vuln`.

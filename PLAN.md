@@ -360,6 +360,7 @@ socket = "auto"
 - CI en verde en los tres sistemas.
 - Ayuda del comando (`-h`) en español, con al menos un ejemplo.
 - Casilla de la tarea marcada en este archivo.
+- `README.md` actualizado si la tarea cambia cómo se instala, configura o usa la herramienta, y entrada en `CHANGELOG.md` (sección `[Unreleased]`).
 
 ---
 
@@ -370,7 +371,7 @@ socket = "auto"
 - [x] Nombre del comando: `bwkeyssh` (libre en GitHub al 2026-12-08).
 - [x] Owner y visibilidad del repositorio: `github.com/letkode/bwkeyssh`, **privado** por ahora (2026-12-09). Publicar en `winget` exige hacerlo público.
 - [x] Llaves en colecciones de organización: **sí, pero solo si se activa** (2026-12-09). Por defecto `bitwarden.scope = "personal"`; usar la organización exige `--org`/`--collection` o configurarlo explícitamente.
-- [ ] Versión mínima soportada de Bitwarden escritorio y del CLI `bw`. Propuesta: **2025.1.2 para ambos** (ver evidencia en hallazgos); falta confirmación.
+- [x] Versión mínima: **Bitwarden escritorio 2025.1.2 y CLI `bw` 2025.1.2** (2026-12-09, ver evidencia en hallazgos). Con una versión menor, `setup` y `doctor` muestran un AVISO con la versión encontrada y cómo actualizar; no bloquean.
 
 **Hallazgos del agente durante la implementación** (agregar aquí con evidencia):
 
