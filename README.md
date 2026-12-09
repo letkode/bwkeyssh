@@ -188,9 +188,10 @@ export.format           = "pem"         variable BWKEYSSH_EXPORT_FORMAT
 | `bwkeyssh keys import [rutas...]` | Importa llaves privadas de archivos o carpetas a Bitwarden. |
 | `bwkeyssh keys export <nombre> -f openssh\|pem\|ppk` | Exporta una llave a un archivo (único comando que escribe una llave privada en disco). |
 | `bwkeyssh keys default [nombre]` | Muestra o cambia `keys.default_key`. |
+| `bwkeyssh host add [alias] [host] [usuario] [puerto]` | Agrega o actualiza un host en la configuración SSH (`--key`, `--new-key`, `--agent`, `--target`). |
 | `bwkeyssh lock` | Bloquea Bitwarden y borra la sesión guardada. |
 
-Los comandos de hosts (`host`, `connect`), agente (`setup`, `doctor`, `bridge`) y el resto llegan en las fases F2 y F3 (ver [`PLAN.md`](PLAN.md)).
+Los demás comandos de hosts (`host list`, `rm`, `authorize`, `connect`), agente (`setup`, `doctor`, `bridge`) y el resto llegan en las fases F2 y F3 (ver [`PLAN.md`](PLAN.md)).
 
 ### Trabajar con las llaves
 
@@ -238,6 +239,33 @@ Formatos: `openssh`; `pem` (RSA → PKCS#1, ECDSA → SEC1, Ed25519 → PKCS#8);
 bwkeyssh keys default                # muestra la llave por defecto y su origen
 bwkeyssh keys default id_ed25519     # la guarda en config.toml, cambiando solo esa línea (respaldo .bak-<fecha>)
 ```
+
+### Hosts
+
+`host add` escribe un bloque `Host` en un archivo propio, `~/.ssh/bwkeyssh/hosts.conf`, y deja al inicio de `~/.ssh/config` un bloque marcado con `Include ~/.ssh/bwkeyssh/hosts.conf` (va al inicio porque `ssh` usa el primer valor que encuentra). Lo que ya tenías en `~/.ssh/config` no se toca: antes de escribir se deja un respaldo `.bak-<fecha>`, se respetan comentarios, bloques ajenos y saltos de línea (CRLF), y repetir el comando no cambia nada.
+
+```bash
+# con una llave que ya está en Bitwarden
+bwkeyssh keys pub mi-servidor
+bwkeyssh host add mi-servidor servidor.ejemplo.com deploy 2222 --key mi-servidor
+
+# una llave Ed25519 nueva solo para este host (recomendado en producción o con clientes)
+bwkeyssh host add produccion prod.ejemplo.com ubuntu --new-key
+
+# JetBrains Gateway y otros clientes que no aceptan .pub: sin IdentityFile, usan el agente
+bwkeyssh host add mi-servidor-gw servidor.ejemplo.com deploy --agent
+```
+
+| Forma de dar la llave | Resultado en el bloque |
+|---|---|
+| `--key <nombre>` | `IdentityFile ~/.ssh/<nombre>.pub` + `IdentitiesOnly yes` |
+| (nada) | igual, con `keys.default_key`. Da acceso a todos los servidores que la acepten: el comando avisa y sugiere `--new-key` |
+| `--new-key` | crea la llave con el nombre del alias en Bitwarden, escribe su `.pub` y la usa. Si se repite, reutiliza la que ya existe |
+| `--agent` | sin `IdentityFile`; en Windows añade `IdentityAgent \\.\pipe\openssh-ssh-agent` |
+
+Con `ssh.pubkey_unbound = true` (valor por defecto) se añade `PubkeyAuthentication unbound`. Lo que falte (alias, servidor, usuario, puerto) se pregunta en la terminal; sin terminal o con `--no-input`, el alias y el servidor son obligatorios.
+
+**En WSL** el `ssh` de WSL lee la configuración de WSL y los clientes de Windows la de Windows, así que `--target` elige dónde escribir: `both` (por defecto con llave), `windows` (por defecto con `--agent`) o `local`. Al terminar, el comando muestra cómo autorizar la llave en el servidor.
 
 ### Códigos de salida
 

@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"golang.org/x/crypto/ssh"
 
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
 	"github.com/letkode/bwkeyssh/internal/config"
@@ -330,17 +331,7 @@ func (a *app) importOne(ctx context.Context, v vault.Vault, cfg config.Config, t
 		return fail("%v", err)
 	}
 	defer clear(private)
-	n := vault.NewItem{
-		Name:           cfg.Bitwarden.ItemPrefix + e.name,
-		Notes:          fmt.Sprintf("Importada el %s\n\nConfig: IdentityFile ~/.ssh/%s.pub", a.now().Format("2006-01-02"), e.name),
-		PrivateKey:     private,
-		PublicKey:      keys.AuthorizedKey(pub, e.name),
-		Fingerprint:    e.fingerprint,
-		OrganizationID: target.orgID,
-	}
-	if target.collectionID != "" {
-		n.CollectionIDs = []string{target.collectionID}
-	}
+	n := a.newItem(cfg, target, e.name, "Importada", private, pub, e.fingerprint)
 	if _, err := v.CreateSSHKey(ctx, n); err != nil {
 		return fail("no se pudo crear en Bitwarden: %v", vaultUserError(err))
 	}
@@ -364,6 +355,24 @@ func (a *app) resolveKnown(e *importEntry, path string, existing map[string]stri
 		return true
 	}
 	return false
+}
+
+// newItem describes the Bitwarden item of a key; origin ("Importada",
+// "Generada") opens its notes. private is the OpenSSH private key; the caller
+// wipes it.
+func (a *app) newItem(cfg config.Config, target importTarget, name, origin string, private []byte, pub ssh.PublicKey, fingerprint string) vault.NewItem {
+	n := vault.NewItem{
+		Name:           cfg.Bitwarden.ItemPrefix + name,
+		Notes:          fmt.Sprintf("%s el %s\n\nConfig: IdentityFile ~/.ssh/%s.pub", origin, a.now().Format("2006-01-02"), name),
+		PrivateKey:     private,
+		PublicKey:      keys.AuthorizedKey(pub, name),
+		Fingerprint:    fingerprint,
+		OrganizationID: target.orgID,
+	}
+	if target.collectionID != "" {
+		n.CollectionIDs = []string{target.collectionID}
+	}
+	return n
 }
 
 func nonEmpty(s, fallback string) string {

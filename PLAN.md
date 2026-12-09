@@ -190,7 +190,7 @@ Reglas de dependencia entre paquetes: `cli` puede usar todos; `vault` puede usar
   - Agregar, reemplazar y quitar bloques `Host` por alias dentro del archivo propio, conservando comentarios y bloques ajenos; sin líneas vacías dobles.
   - Respeta el formato de línea existente (CRLF en Windows), crea respaldo antes de escribir y deja `0600` en Unix.
   - Acepta: pruebas de agregar, reemplazar, quitar y repetir (idempotente); un archivo CRLF sigue siendo CRLF; los comentarios del host siguiente sobreviven al reemplazar uno anterior; `ssh -G <alias>` (si existe `ssh`) refleja los valores.
-- [ ] **T2.2 `bwkeyssh host add [alias] [host] [usuario] [puerto]`.** Pregunta lo que falte. Modos:
+- [x] **T2.2 `bwkeyssh host add [alias] [host] [usuario] [puerto]`.** Pregunta lo que falte. Modos:
   - `--key <nombre>`: `IdentityFile ~/.ssh/<nombre>.pub` + `IdentitiesOnly yes`.
   - Sin `--key`: usa `keys.default_key`.
   - `--new-key`: crea en Bitwarden una llave Ed25519 nueva para ese host (generada en memoria con `crypto/ed25519`), genera su `.pub` y la usa.

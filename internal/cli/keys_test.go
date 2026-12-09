@@ -25,6 +25,7 @@ type scripted struct {
 	interactive bool
 	passwords   []string
 	selects     map[string]string // title -> value
+	texts       map[string]string // title -> answer of a text question
 	confirm     bool
 	yes         bool // what --yes would be for the real prompter
 	asked       []string
@@ -33,6 +34,9 @@ type scripted struct {
 func (s *scripted) Interactive() bool { return s.interactive }
 func (s *scripted) Text(q ui.Question) (string, error) {
 	s.asked = append(s.asked, q.Title)
+	if v, ok := s.texts[q.Title]; ok && s.interactive {
+		return v, nil
+	}
 	return "", ui.MissingError(q)
 }
 
