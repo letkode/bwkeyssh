@@ -369,8 +369,8 @@ socket = "auto"
 
 - [x] Nombre del comando: `bwkeyssh` (libre en GitHub al 2026-12-08).
 - [x] Owner y visibilidad del repositorio: `github.com/letkode/bwkeyssh`, **privado** por ahora (2026-12-09). Publicar en `winget` exige hacerlo público.
-- [ ] ¿Se permiten llaves compartidas en colecciones de organización, o solo personales?
-- [ ] Versión mínima soportada de Bitwarden escritorio y del CLI `bw`.
+- [x] Llaves en colecciones de organización: **sí, pero solo si se activa** (2026-12-09). Por defecto `bitwarden.scope = "personal"`; usar la organización exige `--org`/`--collection` o configurarlo explícitamente.
+- [ ] Versión mínima soportada de Bitwarden escritorio y del CLI `bw`. Propuesta: **2025.1.2 para ambos** (ver evidencia en hallazgos); falta confirmación.
 
 **Hallazgos del agente durante la implementación** (agregar aquí con evidencia):
 
@@ -384,3 +384,4 @@ socket = "auto"
   - Una clave desconocida en el TOML es un error (evita erratas silenciosas). Se respeta `XDG_CONFIG_HOME` en Linux/WSL/macOS.
   - El release publica binarios sueltos (`bwkeyssh_<os>_<arch>[.exe]`) y `checksums.txt`, sin archivos comprimidos, para que `update` y el setup de WSL los usen directamente.
   - Verificado en WSL2 real (2026-12-09): `TestWindowsHomeRealWSL` PASS (0.08 s) con el binario de prueba `platform` para linux/amd64; `TestDetect` y `TestDetectErrors` también en verde.
+- **Versiones de Bitwarden (2026-12-09).** Escritorio: la documentación oficial del agente SSH exige la versión **2025.1.2 o superior**; las versiones de la Mac App Store no traen el agente (usar el `.dmg`). CLI `bw`: no hay nota de versión oficial; en el código de `bitwarden/clients`, el modelo `libs/common/src/models/export/ssh-key.export.ts` (con el que `bw get item`/`bw create item` leen y escriben `sshKey`) aparece en el tag `cli-v2024.12.0` y no existe en `cli-v2024.11.0`. No hay plantilla `item.sshKey` en `bw get template` (revisado hasta `cli-v2026.11.1`): hay que completar `sshKey` a mano sobre la plantilla `item`, como prevé T1.3. Pendiente: validarlo con un `bw` real al implementar T1.3.
