@@ -184,7 +184,7 @@ Reglas de dependencia entre paquetes: `cli` puede usar todos; `vault` puede usar
 
 ### F2 — Configuración SSH y conexión
 
-- [ ] **T2.1 Paquete `sshconfig`.**
+- [x] **T2.1 Paquete `sshconfig`.**
   - Archivo propio: `~/.ssh/bwkeyssh/hosts.conf` (Windows: `%USERPROFILE%\.ssh\bwkeyssh\hosts.conf`).
   - Asegura **al inicio** de `~/.ssh/config` un bloque marcado `Include ~/.ssh/bwkeyssh/hosts.conf`. Va al inicio porque en `ssh_config` gana el primer valor que coincide.
   - Agregar, reemplazar y quitar bloques `Host` por alias dentro del archivo propio, conservando comentarios y bloques ajenos; sin líneas vacías dobles.

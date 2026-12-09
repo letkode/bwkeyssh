@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Agregado
+
+- Paquete interno `sshconfig` (base de `host`): edita `~/.ssh/bwkeyssh/hosts.conf` y mantiene un `Include` marcado al inicio de `~/.ssh/config`. Conserva comentarios, bloques ajenos, CRLF/BOM y enlaces simbólicos; respalda antes de escribir; es idempotente.
+
 ## [0.1.1] - 2026-12-09
 
 Validación de F1 con `bw` 2026.11.1 real en WSL (ver `PLAN.md`, sección 12); corrige lo que apareció.
