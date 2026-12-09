@@ -3,7 +3,7 @@
 FROM golang:1.27.5-trixie
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends openssh-client putty-tools make git \
+    && apt-get install -y --no-install-recommends openssh-client putty-tools openssl make git \
     && rm -rf /var/lib/apt/lists/*
 
 ENV GOBIN=/usr/local/bin

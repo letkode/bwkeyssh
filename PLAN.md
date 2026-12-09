@@ -156,7 +156,7 @@ Reglas de dependencia entre paquetes: `cli` puede usar todos; `vault` puede usar
 
 ### F1 — Llaves
 
-- [ ] **T1.1 Datos de prueba.** `scripts/gen-testdata.sh` genera en `testdata/keys/`: Ed25519, RSA 2048, ECDSA P-256; cada una en OpenSSH (sin y con passphrase), PEM PKCS#1 (RSA) / SEC1 (ECDSA), PKCS#8 (sin y con cifrado), PPK v2 y v3 (sin y con passphrase), sus `.pub`, un certificado X.509 (`.crt`) y un `.csr` para los casos "no es llave"; archivos con CRLF y con BOM UTF-8. Un `manifest.json` con la huella esperada de cada llave y la passphrase de prueba. Se versionan (son llaves de prueba, no reales).
+- [x] **T1.1 Datos de prueba.** `scripts/gen-testdata.sh` genera en `testdata/keys/`: Ed25519, RSA 2048, ECDSA P-256; cada una en OpenSSH (sin y con passphrase), PEM PKCS#1 (RSA) / SEC1 (ECDSA), PKCS#8 (sin y con cifrado), PPK v2 y v3 (sin y con passphrase), sus `.pub`, un certificado X.509 (`.crt`) y un `.csr` para los casos "no es llave"; archivos con CRLF y con BOM UTF-8. Un `manifest.json` con la huella esperada de cada llave y la passphrase de prueba. Se versionan (son llaves de prueba, no reales).
 - [ ] **T1.2 Paquete `keys`.**
   - `Detect(data []byte) (Format, error)`: OpenSSH, PEM-PKCS1, PEM-SEC1, PKCS8, PKCS8-encrypted, PPKv2, PPKv3, PublicOpenSSH, PublicSSH2 (RFC 4716, `---- BEGIN SSH2 PUBLIC KEY ----`), Certificate, Unknown. Tolera CRLF y BOM.
   - `Parse(data, passphraseFunc) (crypto.Signer, comment, error)`: pide la passphrase solo si hace falta.
