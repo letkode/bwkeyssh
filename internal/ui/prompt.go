@@ -40,8 +40,9 @@ type Option struct {
 // Prompter asks the user for missing data.
 type Prompter interface {
 	Text(q Question) (string, error)
-	// Password reads a secret without echo. Callers must not log it.
-	Password(q Question) (string, error)
+	// Password reads a secret without echo. It returns bytes so that the
+	// caller can wipe them with clear() after use; callers must never log it.
+	Password(q Question) ([]byte, error)
 	Confirm(q ConfirmQuestion) (bool, error)
 	// Select shows a list that can be filtered by typing.
 	Select(q Question, options []Option) (string, error)
@@ -54,7 +55,7 @@ func NewPrompter(in, out *os.File, noInput, yes bool) Prompter {
 	if noInput || !isTerminal(in) || !isTerminal(out) {
 		return NoInput{Yes: yes}
 	}
-	return &terminal{in: in, out: out, yes: yes}
+	return &terminal{in: in, out: out, yes: yes, readPassword: term.ReadPassword}
 }
 
 func isTerminal(f *os.File) bool {
@@ -76,7 +77,7 @@ func MissingError(q Question) error {
 }
 
 func (NoInput) Text(q Question) (string, error)     { return "", MissingError(q) }
-func (NoInput) Password(q Question) (string, error) { return "", MissingError(q) }
+func (NoInput) Password(q Question) ([]byte, error) { return nil, MissingError(q) }
 func (NoInput) Select(q Question, _ []Option) (string, error) {
 	return "", MissingError(q)
 }
@@ -96,6 +97,8 @@ func (n NoInput) Confirm(q ConfirmQuestion) (bool, error) {
 type terminal struct {
 	in, out *os.File
 	yes     bool
+	// readPassword reads a line without echo from a terminal fd.
+	readPassword func(fd int) ([]byte, error)
 }
 
 func (t *terminal) run(field huh.Field) error {
@@ -113,9 +116,9 @@ func (t *terminal) run(field huh.Field) error {
 	return nil
 }
 
-func (t *terminal) input(q Question, mode huh.EchoMode) (string, error) {
+func (t *terminal) Text(q Question) (string, error) {
 	value := q.Default
-	field := huh.NewInput().Title(q.Title).Value(&value).EchoMode(mode)
+	field := huh.NewInput().Title(q.Title).Value(&value)
 	if q.Validate != nil {
 		field.Validate(q.Validate)
 	}
@@ -125,11 +128,19 @@ func (t *terminal) input(q Question, mode huh.EchoMode) (string, error) {
 	return value, nil
 }
 
-func (t *terminal) Text(q Question) (string, error) { return t.input(q, huh.EchoModeNormal) }
-
-func (t *terminal) Password(q Question) (string, error) {
-	q.Default = ""
-	return t.input(q, huh.EchoModeNone)
+// Password reads with x/term instead of a huh form: huh keeps the value in
+// strings, which cannot be wiped.
+func (t *terminal) Password(q Question) ([]byte, error) {
+	if _, err := fmt.Fprintf(t.out, "%s: ", q.Title); err != nil {
+		return nil, fmt.Errorf("prompt %q: %w", q.Title, err)
+	}
+	secret, err := t.readPassword(int(t.in.Fd())) //nolint:gosec // file descriptors fit in an int
+	_, _ = fmt.Fprintln(t.out)
+	if err != nil {
+		clear(secret)
+		return nil, fmt.Errorf("read %q: %w", q.Title, err)
+	}
+	return secret, nil
 }
 
 func (t *terminal) Confirm(q ConfirmQuestion) (bool, error) {

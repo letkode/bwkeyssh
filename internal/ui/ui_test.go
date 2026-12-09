@@ -18,7 +18,7 @@ func TestNoInputFailsWithFlag(t *testing.T) {
 		ask  func() error
 	}{
 		{"text", func() error { _, err := p.Text(q); return err }},
-		{"password", func() error { _, err := p.Password(q); return err }},
+		{"password", func() error { b, err := p.Password(q); clear(b); return err }},
 		{"select", func() error { _, err := p.Select(q, []Option{{"a", "a"}}); return err }},
 		{"confirm", func() error { _, err := p.Confirm(ConfirmQuestion{Question: q}); return err }},
 	}
@@ -113,5 +113,41 @@ func TestExitCode(t *testing.T) {
 				t.Fatalf("ExitCode = %d, want %d", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestTerminalPasswordReadsBytesWithoutEcho(t *testing.T) {
+	dir := t.TempDir()
+	in, err := os.Create(filepath.Join(dir, "in"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := os.Create(filepath.Join(dir, "out"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = in.Close(); _ = out.Close() }()
+
+	var gotFd int
+	term := &terminal{in: in, out: out, readPassword: func(fd int) ([]byte, error) {
+		gotFd = fd
+		return []byte("s3cr3t"), nil
+	}}
+	secret, err := term.Password(Question{Title: "Contraseña maestra", Default: "ignored"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(secret) != "s3cr3t" {
+		t.Fatalf("secret = %q", secret)
+	}
+	if gotFd != int(in.Fd()) { //nolint:gosec // test file descriptor
+		t.Fatalf("read from fd %d, want stdin fd %d", gotFd, in.Fd())
+	}
+	written, err := os.ReadFile(out.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(written) != "Contraseña maestra: \n" {
+		t.Fatalf("prompt output = %q (the secret must never be echoed)", written)
 	}
 }
