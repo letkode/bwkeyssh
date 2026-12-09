@@ -331,6 +331,17 @@ func TestExternalTools(t *testing.T) {
 	if err := os.WriteFile(passFile, []byte(pass), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// Older ssh-keygen builds (macOS, Windows) cannot read Ed25519 in PKCS#8,
+	// not even the file openssl wrote. Probe with the fixture before blaming
+	// the output of Marshal.
+	ed25519PKCS8Readable := false
+	if sshErr == nil {
+		probe := filepath.Join(dir, "probe")
+		if err := os.WriteFile(probe, readFixture(t, "ed25519_pkcs8.pem"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		ed25519PKCS8Readable = exec.Command(sshKeygen, "-y", "-f", probe).Run() == nil
+	}
 	for _, alg := range algorithms {
 		key, _, err := Parse(readFixture(t, alg.file), nil)
 		if err != nil {
@@ -346,6 +357,9 @@ func TestExternalTools(t *testing.T) {
 			}
 			if out.format == PKCS8 && out.passphrase {
 				continue // ssh-keygen cannot read PBES2 PKCS#8 with -P on every build
+			}
+			if alg.name == "ed25519" && (out.format == PEM || out.format == PKCS8) && !ed25519PKCS8Readable {
+				continue // this ssh-keygen cannot read Ed25519 PKCS#8 at all
 			}
 			t.Run(alg.name+"/"+out.name, func(t *testing.T) {
 				opts := out.opts
