@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-09
+
+Validación de F1 con `bw` 2026.11.1 real en WSL (ver `PLAN.md`, sección 12); corrige lo que apareció.
+
 ### Cambiado
 
 - `keys import`: las llaves OpenSSH cifradas que ya están en Bitwarden (o repetidas) se reconocen por su parte pública y no piden la passphrase; solo se pide cuando hay que crear el elemento.
@@ -77,7 +81,8 @@ Primera versión de prueba: base del proyecto (fase F0). Sirve para validar la C
 - Binarios para Windows, Linux y macOS (amd64 y arm64) con `checksums.txt`.
 - Entorno de desarrollo con Docker Compose y CI en Ubuntu, Windows y macOS.
 
-[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/letkode/bwkeyssh/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/letkode/bwkeyssh/compare/v0.0.2...v0.1.0
 [0.0.2]: https://github.com/letkode/bwkeyssh/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/letkode/bwkeyssh/releases/tag/v0.0.1
