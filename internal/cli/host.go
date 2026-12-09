@@ -22,7 +22,7 @@ func newHostCmd(a *app) *cobra.Command {
 			"desde su primera línea. Todo lo que ya tenías en el config se conserva.",
 		Example: "  " + name + " host add mi-servidor servidor.ejemplo.com deploy\n  " + name + " host list\n  " + name + " host rm mi-servidor",
 	}
-	cmd.AddCommand(newHostAddCmd(a), newHostListCmd(a), newHostRmCmd(a))
+	cmd.AddCommand(newHostAddCmd(a), newHostListCmd(a), newHostRmCmd(a), newHostAuthorizeCmd(a))
 	return cmd
 }
 

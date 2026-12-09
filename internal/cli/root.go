@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -40,6 +41,8 @@ type app struct {
 	prompter     func() ui.Prompter
 	vaultFactory func() vault.Vault
 	clock        func() time.Time
+	// sshCapture runs ssh with the given stdin and returns its stdout.
+	sshCapture func(ctx context.Context, args []string, stdin io.Reader) ([]byte, error)
 }
 
 // Execute runs the command line and returns the process exit code.

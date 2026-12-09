@@ -191,9 +191,10 @@ export.format           = "pem"         variable BWKEYSSH_EXPORT_FORMAT
 | `bwkeyssh host add [alias] [host] [usuario] [puerto]` | Agrega o actualiza un host en la configuración SSH (`--key`, `--new-key`, `--agent`, `--target`). |
 | `bwkeyssh host list [--json]` | Lista los hosts administrados (alias, servidor, usuario, puerto, llave). |
 | `bwkeyssh host rm <alias>` | Quita un host; la llave y su `.pub` no se tocan. |
+| `bwkeyssh host authorize <alias> [--with <llave>]` | Agrega la llave del host a `authorized_keys` del servidor (como `ssh-copy-id`). |
 | `bwkeyssh lock` | Bloquea Bitwarden y borra la sesión guardada. |
 
-Los demás comandos de hosts (`host authorize`, `connect`), agente (`setup`, `doctor`, `bridge`) y el resto llegan en las fases F2 y F3 (ver [`PLAN.md`](PLAN.md)).
+El comando `connect`, agente (`setup`, `doctor`, `bridge`) y el resto llegan en las fases F2 y F3 (ver [`PLAN.md`](PLAN.md)).
 
 ### Trabajar con las llaves
 
@@ -270,6 +271,8 @@ Con `ssh.pubkey_unbound = true` (valor por defecto) se añade `PubkeyAuthenticat
 **En WSL** el `ssh` de WSL lee la configuración de WSL y los clientes de Windows la de Windows, así que `--target` elige dónde escribir: `both` (por defecto con llave), `windows` (por defecto con `--agent`) o `local`. Al terminar, el comando muestra cómo autorizar la llave en el servidor.
 
 `host list` muestra los bloques del archivo (también los que escribiste a mano ahí) y `host rm <alias>` quita uno con los comentarios pegados encima, dejando un respaldo. Ambos aceptan `--target` en WSL.
+
+`host authorize <alias>` conecta al servidor con una llave que ya tenga acceso (`--with`, por defecto `keys.default_key`; si no hay ninguna, `ssh` pregunta la contraseña) y agrega al `~/.ssh/authorized_keys` del servidor la llave del host, creando la carpeta y dejando los permisos en `700`/`600`. No duplica la línea si ya está, aunque tenga otro comentario. Si no puede, muestra el comando `ssh-copy-id` exacto. Necesita el `.pub` del host en `~/.ssh` (`keys pub <llave>`).
 
 ### Códigos de salida
 

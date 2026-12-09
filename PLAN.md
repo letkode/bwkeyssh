@@ -200,7 +200,7 @@ Reglas de dependencia entre paquetes: `cli` puede usar todos; `vault` puede usar
   - Aviso al usar la llave por defecto: da acceso a todos los servidores que la aceptan; sugiere `--new-key` para producción o clientes.
   - Al final muestra el comando para autorizar la llave en el servidor (ver T2.4).
 - [x] **T2.3 `bwkeyssh host list [--json]` y `bwkeyssh host rm <alias>`.**
-- [ ] **T2.4 `bwkeyssh host authorize <alias> [--with <llave-con-acceso>]`.** Equivalente a `ssh-copy-id`: conecta con `ssh` usando la llave que ya tiene acceso y agrega la `.pub` del host (o la por defecto) a `~/.ssh/authorized_keys` del servidor si no está, con permisos correctos. Si no puede, imprime el comando `ssh-copy-id` exacto.
+- [x] **T2.4 `bwkeyssh host authorize <alias> [--with <llave-con-acceso>]`.** Equivalente a `ssh-copy-id`: conecta con `ssh` usando la llave que ya tiene acceso y agrega la `.pub` del host (o la por defecto) a `~/.ssh/authorized_keys` del servidor si no está, con permisos correctos. Si no puede, imprime el comando `ssh-copy-id` exacto.
 - [ ] **T2.5 `bwkeyssh connect [-i llave] destino [opciones ssh...]`.** Ejecuta `ssh -i ~/.ssh/<llave>.pub -o IdentitiesOnly=yes <resto>`; llave por defecto si no hay `-i`. `-i` recibe solo el nombre (sin ruta ni `.pub`) y puede ir en cualquier posición; el resto de argumentos pasa tal cual a `ssh`. Error claro si falta el `.pub`, sugiriendo `bwkeyssh keys pub <llave>`.
 
 **Fin de F2:** detenerse y resumir.

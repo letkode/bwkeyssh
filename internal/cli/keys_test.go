@@ -2,8 +2,10 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -81,8 +83,10 @@ type world struct {
 	prompt *scripted
 	env    map[string]string
 	now    time.Time
-	out    bytes.Buffer
-	errOut bytes.Buffer
+	// sshCapture replaces the ssh client when set.
+	sshCapture func(ctx context.Context, args []string, stdin io.Reader) ([]byte, error)
+	out        bytes.Buffer
+	errOut     bytes.Buffer
 }
 
 func newWorld(t *testing.T) *world {
@@ -111,6 +115,7 @@ func (w *world) run(args ...string) int {
 	a.prompter = func() ui.Prompter { return w.prompt }
 	a.vaultFactory = func() vault.Vault { return w.vault }
 	a.clock = func() time.Time { return w.now }
+	a.sshCapture = w.sshCapture
 	return a.run(append([]string{"--no-input"}, args...))
 }
 
