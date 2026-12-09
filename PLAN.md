@@ -147,7 +147,7 @@ Reglas de dependencia entre paquetes: `cli` puede usar todos; `vault` puede usar
   - Acepta: pruebas de precedencia por cada clave; archivo inexistente = defaults sin error; TOML inválido = error con línea.
 - [x] **T0.4 UI.** Paquete `ui`: preguntas (texto, sí/no, selección de lista con búsqueda, contraseña sin eco), `--no-input`, `UserError` y códigos de salida.
   - Acepta: sin terminal y con dato faltante → error con el flag requerido, código 2.
-- [ ] **T0.5 Plataforma.** Paquete `platform`: detectar Windows, WSL (`/proc/version` contiene `microsoft`), Linux, macOS; rutas de `~/.ssh`, configuración y caché; en WSL, la carpeta de usuario de Windows (`cmd.exe /c echo %USERPROFILE%` + `wslpath`, ejecutado desde `/mnt/c`).
+- [x] **T0.5 Plataforma.** Paquete `platform`: detectar Windows, WSL (`/proc/version` contiene `microsoft`), Linux, macOS; rutas de `~/.ssh`, configuración y caché; en WSL, la carpeta de usuario de Windows (`cmd.exe /c echo %USERPROFILE%` + `wslpath`, ejecutado desde `/mnt/c`).
   - Acepta: pruebas con plataforma falsa; en WSL real, la ruta de Windows se detecta.
 - [ ] **T0.6 CI y release.** `ci.yml` (build, test, vet, golangci-lint, govulncheck en los tres SO) y `release.yml` con GoReleaser para `windows/{amd64,arm64}`, `linux/{amd64,arm64}`, `darwin/{amd64,arm64}` y checksums.
   - Acepta: CI en verde; un tag `v0.0.1` de prueba produce los binarios.
