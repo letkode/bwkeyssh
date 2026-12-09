@@ -568,3 +568,27 @@ func TestBaseEnvForbidsPrompts(t *testing.T) {
 		t.Fatalf("BW_NOINTERACTION entries = %v, want exactly BW_NOINTERACTION=true", interaction)
 	}
 }
+
+func TestClassifyRealBWMessages(t *testing.T) {
+	tests := []struct {
+		name string
+		out  string
+		want error
+	}{
+		{"wrong password, bw 2026.11.1", "ERROR bitwarden_crypto::keys::master_key: error=The decryption operation failed\n\nCryptography error, The decryption operation failed", ErrInvalidPassword},
+		{"wrong password, older bw", "Invalid master password.", ErrInvalidPassword},
+		{"locked", "Vault is locked.", ErrLocked},
+		{"not logged in", "You are not logged in.", ErrNotLoggedIn},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := classify(&CommandError{Command: "unlock", Output: trimOutput(tt.out), Err: errors.New("exit status 1")})
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("classify = %v, want %v", err, tt.want)
+			}
+			if retryable(err) {
+				t.Fatalf("%v must not be retried", err)
+			}
+		})
+	}
+}

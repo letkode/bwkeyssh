@@ -131,7 +131,9 @@ func trimOutput(s string) string {
 func classify(ce *CommandError) error {
 	text := strings.ToLower(ce.Output)
 	switch {
-	case strings.Contains(text, "invalid master password"):
+	// bw 2026.11.1 answers a wrong password with a crypto error, older ones
+	// with "Invalid master password".
+	case strings.Contains(text, "invalid master password"), strings.Contains(text, "decryption operation failed"):
 		return fmt.Errorf("%w: %w", ErrInvalidPassword, ce)
 	case strings.Contains(text, "not logged in"):
 		return fmt.Errorf("%w: %w", ErrNotLoggedIn, ce)
