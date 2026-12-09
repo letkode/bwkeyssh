@@ -284,6 +284,21 @@ func (a *app) importOne(ctx context.Context, v vault.Vault, cfg config.Config, t
 		return e
 	}
 
+	// An OpenSSH key carries its public half in the clear: identify it first,
+	// so keys already in the vault never ask for their passphrase.
+	checked := false
+	var preFingerprint string
+	if format == keys.OpenSSH {
+		if pk, err := keys.OpenSSHPublicKey(data); err == nil {
+			preFingerprint = keys.Fingerprint(pk)
+			e.fingerprint = preFingerprint
+			if a.resolveKnown(e, path, existing, seen) {
+				return e
+			}
+			checked = true
+		}
+	}
+
 	signer, comment, err := a.parseWithRetries(data, passFn)
 	if err != nil {
 		return fail("%s", importErrorText(err))
@@ -293,16 +308,10 @@ func (a *app) importOne(ctx context.Context, v vault.Vault, cfg config.Config, t
 		return fail("%v", err)
 	}
 	e.fingerprint = keys.Fingerprint(pub)
-
-	if owner, ok := seen[e.fingerprint]; ok {
-		e.status, e.detail, e.name, e.inVault = statusDuplicate, "de "+owner.name, owner.name, owner.inVault
-		return e
+	if checked && e.fingerprint != preFingerprint {
+		return fail("la llave pública del archivo no coincide con la privada")
 	}
-	e.name = keyNameFromFile(path)
-	seen[e.fingerprint] = e
-
-	if display, ok := existing[e.fingerprint]; ok {
-		e.status, e.detail, e.name, e.inVault = statusExists, "como "+display, display, true
+	if !checked && a.resolveKnown(e, path, existing, seen) {
 		return e
 	}
 	if !validKeyName(e.name) {
@@ -338,6 +347,23 @@ func (a *app) importOne(ctx context.Context, v vault.Vault, cfg config.Config, t
 	names[strings.ToLower(e.name)] = true
 	e.status, e.detail, e.inVault = statusImported, "como "+n.Name, true
 	return e
+}
+
+// resolveKnown settles a key whose fingerprint is already known: a duplicate
+// of an earlier file, or one already in the vault. Otherwise it registers the
+// key as seen and reports false.
+func (a *app) resolveKnown(e *importEntry, path string, existing map[string]string, seen map[string]*importEntry) bool {
+	if owner, ok := seen[e.fingerprint]; ok {
+		e.status, e.detail, e.name, e.inVault = statusDuplicate, "de "+owner.name, owner.name, owner.inVault
+		return true
+	}
+	e.name = keyNameFromFile(path)
+	seen[e.fingerprint] = e
+	if display, ok := existing[e.fingerprint]; ok {
+		e.status, e.detail, e.name, e.inVault = statusExists, "como "+display, display, true
+		return true
+	}
+	return false
 }
 
 func nonEmpty(s, fallback string) string {

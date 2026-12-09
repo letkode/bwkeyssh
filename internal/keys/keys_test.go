@@ -400,3 +400,23 @@ func TestExternalTools(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenSSHPublicKeyNeedsNoPassphrase(t *testing.T) {
+	for _, e := range loadManifest(t).Files {
+		if Format(e.Format) != OpenSSH {
+			continue
+		}
+		t.Run(e.File, func(t *testing.T) {
+			pub, err := OpenSSHPublicKey(readFixture(t, e.File))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := Fingerprint(pub); got != e.Fingerprint {
+				t.Fatalf("fingerprint = %s, want %s", got, e.Fingerprint)
+			}
+		})
+	}
+	if _, err := OpenSSHPublicKey([]byte("not a key")); err == nil {
+		t.Fatal("garbage must fail")
+	}
+}

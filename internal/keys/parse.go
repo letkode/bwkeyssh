@@ -75,6 +75,27 @@ func parsePEM(data []byte, format Format, pass PassphraseFunc) (crypto.Signer, s
 	return signer, comment, nil
 }
 
+// OpenSSHPublicKey reads the public key stored in the clear inside an
+// OpenSSH private key container, so encrypted keys can be identified without
+// their passphrase. It fails for any other layout.
+func OpenSSHPublicKey(data []byte) (ssh.PublicKey, error) {
+	block, _ := pem.Decode(normalize(data))
+	const magic = "openssh-key-v1\x00"
+	if block == nil || !strings.HasPrefix(string(block.Bytes), magic) {
+		return nil, ErrNotPrivateKey
+	}
+	r := &wireReader{b: block.Bytes[len(magic):]}
+	r.string() // cipher
+	r.string() // kdf name
+	r.string() // kdf options
+	n := r.uint32()
+	blob := r.string()
+	if r.err != nil || n != 1 {
+		return nil, ErrNotPrivateKey
+	}
+	return ssh.ParsePublicKey(blob)
+}
+
 // opensshComment reads the comment of an unencrypted OpenSSH private key.
 // x/crypto does not expose it. It returns "" for encrypted keys and for any
 // layout it does not recognise.

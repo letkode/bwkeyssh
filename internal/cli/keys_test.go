@@ -488,6 +488,19 @@ func TestKeysImportInteractivePassphrase(t *testing.T) {
 	}
 }
 
+func TestKeysImportKnownEncryptedKeyNeedsNoPassphrase(t *testing.T) {
+	w := newWorld(t)
+	w.addKey("1", "SSH - alpha", "", "SHA256:50Tnnkp/mx6KRyedobGQ6c6Wcohj9+iNfxxVvVo2DO0", fixturePub(t, "ed25519"))
+	// No passphrase source and no terminal: asking would fail the file.
+	code := w.run("keys", "import", filepath.Join(fixtures, "ed25519_openssh_enc"))
+	if code != ui.ExitOK {
+		t.Fatalf("exit %d: %s\n%s", code, w.errOut.String(), w.out.String())
+	}
+	if !strings.Contains(w.out.String(), statusExists) || len(w.vault.Created) != 0 {
+		t.Fatalf("want %s and nothing created:\n%s", statusExists, w.out.String())
+	}
+}
+
 func TestKeysImportNamesAndGrouping(t *testing.T) {
 	w := newWorld(t)
 	src := filepath.Join(w.home, "src")

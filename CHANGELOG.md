@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Cambiado
+
+- `keys import`: las llaves OpenSSH cifradas que ya están en Bitwarden (o repetidas) se reconocen por su parte pública y no piden la passphrase; solo se pide cuando hay que crear el elemento.
+
 ### Corregido
 
 - `keys import`: una passphrase vacía en una llave cifrada se trata como incorrecta y se vuelve a preguntar, en lugar de fallar con `bcrypt_pbkdf: empty password`.
