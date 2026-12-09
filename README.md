@@ -189,9 +189,11 @@ export.format           = "pem"         variable BWKEYSSH_EXPORT_FORMAT
 | `bwkeyssh keys export <nombre> -f openssh\|pem\|ppk` | Exporta una llave a un archivo (único comando que escribe una llave privada en disco). |
 | `bwkeyssh keys default [nombre]` | Muestra o cambia `keys.default_key`. |
 | `bwkeyssh host add [alias] [host] [usuario] [puerto]` | Agrega o actualiza un host en la configuración SSH (`--key`, `--new-key`, `--agent`, `--target`). |
+| `bwkeyssh host list [--json]` | Lista los hosts administrados (alias, servidor, usuario, puerto, llave). |
+| `bwkeyssh host rm <alias>` | Quita un host; la llave y su `.pub` no se tocan. |
 | `bwkeyssh lock` | Bloquea Bitwarden y borra la sesión guardada. |
 
-Los demás comandos de hosts (`host list`, `rm`, `authorize`, `connect`), agente (`setup`, `doctor`, `bridge`) y el resto llegan en las fases F2 y F3 (ver [`PLAN.md`](PLAN.md)).
+Los demás comandos de hosts (`host authorize`, `connect`), agente (`setup`, `doctor`, `bridge`) y el resto llegan en las fases F2 y F3 (ver [`PLAN.md`](PLAN.md)).
 
 ### Trabajar con las llaves
 
@@ -266,6 +268,8 @@ bwkeyssh host add mi-servidor-gw servidor.ejemplo.com deploy --agent
 Con `ssh.pubkey_unbound = true` (valor por defecto) se añade `PubkeyAuthentication unbound`. Lo que falte (alias, servidor, usuario, puerto) se pregunta en la terminal; sin terminal o con `--no-input`, el alias y el servidor son obligatorios.
 
 **En WSL** el `ssh` de WSL lee la configuración de WSL y los clientes de Windows la de Windows, así que `--target` elige dónde escribir: `both` (por defecto con llave), `windows` (por defecto con `--agent`) o `local`. Al terminar, el comando muestra cómo autorizar la llave en el servidor.
+
+`host list` muestra los bloques del archivo (también los que escribiste a mano ahí) y `host rm <alias>` quita uno con los comentarios pegados encima, dejando un respaldo. Ambos aceptan `--target` en WSL.
 
 ### Códigos de salida
 

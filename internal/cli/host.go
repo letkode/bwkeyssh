@@ -22,7 +22,7 @@ func newHostCmd(a *app) *cobra.Command {
 			"desde su primera línea. Todo lo que ya tenías en el config se conserva.",
 		Example: "  " + name + " host add mi-servidor servidor.ejemplo.com deploy\n  " + name + " host list\n  " + name + " host rm mi-servidor",
 	}
-	cmd.AddCommand(newHostAddCmd(a))
+	cmd.AddCommand(newHostAddCmd(a), newHostListCmd(a), newHostRmCmd(a))
 	return cmd
 }
 
@@ -46,6 +46,7 @@ func (t sshTarget) editor(a *app) sshconfig.Editor {
 // WSL reads its own, the Windows one is for Windows clients); everywhere else
 // there is one. mode is "" for the default of the command.
 func (a *app) hostTargets(ctx context.Context, plat platform.Platform, mode, def string) ([]sshTarget, error) {
+	explicit := mode != ""
 	switch mode {
 	case "":
 		mode = def
@@ -75,7 +76,7 @@ func (a *app) hostTargets(ctx context.Context, plat platform.Platform, mode, def
 	case platform.Windows:
 		return []sshTarget{{label: "Windows", sshDir: plat.SSHDir(), windows: true}}, nil
 	default:
-		if mode == "windows" {
+		if mode == "windows" && explicit {
 			return nil, ui.UsageError("--target windows solo existe en WSL y Windows", "--target windows no aplica en este sistema")
 		}
 		return []sshTarget{{label: "local", sshDir: plat.SSHDir()}}, nil

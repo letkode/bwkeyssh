@@ -9,6 +9,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ### Agregado
 
 - `host add [alias] [host] [usuario] [puerto]` con `--key`, `--new-key`, `--agent` y `--target`: escribe el bloque en `~/.ssh/bwkeyssh/hosts.conf` y deja el `Include` marcado al inicio de `~/.ssh/config` (en WSL, también el de Windows). `--new-key` crea una llave Ed25519 en Bitwarden y se puede repetir.
+- `host list [--json]` y `host rm <alias>`.
 - Paquete interno `sshconfig` (base de `host`): edita `~/.ssh/bwkeyssh/hosts.conf` y mantiene un `Include` marcado al inicio de `~/.ssh/config`. Conserva comentarios, bloques ajenos, CRLF/BOM y enlaces simbólicos; respalda antes de escribir; es idempotente.
 
 ## [0.1.1] - 2026-12-09

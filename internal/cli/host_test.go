@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -332,5 +333,73 @@ func TestHostAddAsksWhatIsMissing(t *testing.T) {
 		if !strings.Contains(got, must) {
 			t.Fatalf("hosts.conf lacks %q:\n%s", must, got)
 		}
+	}
+}
+
+func TestHostListAndRm(t *testing.T) {
+	w := newWorld(t)
+	w.run("host", "add", "alpha", "alpha.example.com", "deploy", "2222", "--key", "alpha")
+	w.run("host", "add", "gw", "gw.example.com", "--agent")
+	// A hand-written block in the hosts file, with a comment above the next one.
+	hand := "\n# my own note\nHost manual\n    HostName manual.example.com\n    IdentityFile ~/.ssh/manual.pub\n"
+	if err := os.WriteFile(w.hostsConf(), []byte(w.readFile(w.hostsConf())+hand), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if code := w.run("host", "list"); code != ui.ExitOK {
+		t.Fatalf("list: exit %d: %s", code, w.errOut.String())
+	}
+	out := w.out.String()
+	for _, want := range []string{"ALIAS", "alpha", "alpha.example.com", "deploy", "2222", "(agente)", "manual", "local"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("list lacks %q:\n%s", want, out)
+		}
+	}
+
+	if code := w.run("--json", "host", "list"); code != ui.ExitOK {
+		t.Fatalf("list --json: exit %d", code)
+	}
+	var rows []hostRow
+	if err := json.Unmarshal(w.out.Bytes(), &rows); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, w.out.String())
+	}
+	if len(rows) != 3 || rows[0].Alias != "alpha" || rows[0].Key != "alpha" || rows[0].Port != 2222 || !rows[0].Managed ||
+		!rows[1].Agent || rows[1].Port != 22 || rows[2].Alias != "manual" || rows[2].Managed || rows[2].Key != "manual" {
+		t.Fatalf("rows = %+v", rows)
+	}
+
+	if code := w.run("host", "rm", "alpha"); code != ui.ExitOK {
+		t.Fatalf("rm: exit %d: %s", code, w.errOut.String())
+	}
+	if !strings.Contains(w.out.String(), "QUITADO") || !strings.Contains(w.out.String(), "La llave alpha no se tocó") {
+		t.Fatalf("rm output:\n%s", w.out.String())
+	}
+	got := w.readFile(w.hostsConf())
+	if strings.Contains(got, "alpha") || !strings.Contains(got, "Host gw") || !strings.Contains(got, "# my own note\nHost manual") || strings.Contains(got, "\n\n\n") {
+		t.Fatalf("hosts.conf after rm:\n%s", got)
+	}
+	if code := w.run("host", "rm", "alpha"); code != ui.ExitError || !strings.Contains(w.errOut.String()+w.out.String(), "host list") {
+		t.Fatalf("rm of an unknown host: exit %d\n%s\n%s", code, w.out.String(), w.errOut.String())
+	}
+}
+
+func TestHostListEmpty(t *testing.T) {
+	w := newWorld(t)
+	if code := w.run("host", "list"); code != ui.ExitOK || !strings.Contains(w.out.String(), "No hay hosts") {
+		t.Fatalf("exit %d:\n%s", code, w.out.String())
+	}
+	if code := w.run("--json", "host", "list"); code != ui.ExitOK || strings.TrimSpace(w.out.String()) != "[]" {
+		t.Fatalf("empty JSON must be []: exit %d: %q", code, w.out.String())
+	}
+}
+
+func TestHostAddAgentOnLinuxHasNoPipe(t *testing.T) {
+	w := newWorld(t)
+	if code := w.run("host", "add", "gw", "gw.example.com", "--agent"); code != ui.ExitOK {
+		t.Fatalf("exit %d: %s", code, w.errOut.String())
+	}
+	got := w.readFile(w.hostsConf())
+	if strings.Contains(got, "IdentityAgent") || strings.Contains(got, "IdentityFile") {
+		t.Fatalf("the pipe is for Windows only:\n%s", got)
 	}
 }
