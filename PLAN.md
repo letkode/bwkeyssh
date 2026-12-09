@@ -140,7 +140,7 @@ Reglas de dependencia entre paquetes: `cli` puede usar todos; `vault` puede usar
 
 ### F0 — Base del proyecto
 
-- [ ] **T0.1 Esqueleto.** `go mod init`, `cmd/bwkeyssh/main.go`, `internal/buildinfo` (Name, Version, Commit con `-ldflags`), comando raíz de cobra con los flags globales, `bwkeyssh version`, `Makefile`.
+- [x] **T0.1 Esqueleto.** `go mod init`, `cmd/bwkeyssh/main.go`, `internal/buildinfo` (Name, Version, Commit con `-ldflags`), comando raíz de cobra con los flags globales, `bwkeyssh version`, `Makefile`.
   - Acepta: `bwkeyssh version` imprime nombre, versión y commit; `make build test lint` funciona.
 - [ ] **T0.2 Prueba de nombre.** `TestNoHardcodedName` según la sección 2.
 - [ ] **T0.3 Configuración.** Paquete `config`: estructura (sección 9.5), carga TOML, variables `BWKEYSSH_*`, flags; precedencia flags > entorno > archivo > defaults. `bwkeyssh config show [--json]` (valor efectivo y su origen) y `bwkeyssh config path`.
