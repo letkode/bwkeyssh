@@ -477,7 +477,7 @@ func TestSSHReadsTheResult(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ssh -G: %v\n%s", err, out)
 	}
-	got := string(out)
+	got := strings.ReplaceAll(string(out), "\r\n", "\n") // ssh.exe prints CRLF
 	for _, want := range []string{"hostname alpha.example.com\n", "user deploy\n", "port 2222\n", "identitiesonly yes\n", "pubkeyauthentication unbound\n", "alpha.pub"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("ssh -G alpha lacks %q:\n%s", want, got)
