@@ -145,7 +145,7 @@ Reglas de dependencia entre paquetes: `cli` puede usar todos; `vault` puede usar
 - [x] **T0.2 Prueba de nombre.** `TestNoHardcodedName` según la sección 2.
 - [ ] **T0.3 Configuración.** Paquete `config`: estructura (sección 9.5), carga TOML, variables `BWKEYSSH_*`, flags; precedencia flags > entorno > archivo > defaults. `bwkeyssh config show [--json]` (valor efectivo y su origen) y `bwkeyssh config path`.
   - Acepta: pruebas de precedencia por cada clave; archivo inexistente = defaults sin error; TOML inválido = error con línea.
-- [ ] **T0.4 UI.** Paquete `ui`: preguntas (texto, sí/no, selección de lista con búsqueda, contraseña sin eco), `--no-input`, `UserError` y códigos de salida.
+- [x] **T0.4 UI.** Paquete `ui`: preguntas (texto, sí/no, selección de lista con búsqueda, contraseña sin eco), `--no-input`, `UserError` y códigos de salida.
   - Acepta: sin terminal y con dato faltante → error con el flag requerido, código 2.
 - [ ] **T0.5 Plataforma.** Paquete `platform`: detectar Windows, WSL (`/proc/version` contiene `microsoft`), Linux, macOS; rutas de `~/.ssh`, configuración y caché; en WSL, la carpeta de usuario de Windows (`cmd.exe /c echo %USERPROFILE%` + `wslpath`, ejecutado desde `/mnt/c`).
   - Acepta: pruebas con plataforma falsa; en WSL real, la ruta de Windows se detecta.
