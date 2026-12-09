@@ -6,6 +6,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-09
+
+Fase F1: gestión de llaves. Probada solo con un `bw` simulado; falta la validación con un `bw` real (ver `PLAN.md`, sección 12).
 ### Agregado
 
 - `keys list [--scope] [--json]`: llaves SSH de Bitwarden (nombre sin prefijo, tipo, huella, alcance).
@@ -61,6 +64,7 @@ Primera versión de prueba: base del proyecto (fase F0). Sirve para validar la C
 - Binarios para Windows, Linux y macOS (amd64 y arm64) con `checksums.txt`.
 - Entorno de desarrollo con Docker Compose y CI en Ubuntu, Windows y macOS.
 
-[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.0.2...HEAD
+[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/letkode/bwkeyssh/compare/v0.0.2...v0.1.0
 [0.0.2]: https://github.com/letkode/bwkeyssh/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/letkode/bwkeyssh/releases/tag/v0.0.1
