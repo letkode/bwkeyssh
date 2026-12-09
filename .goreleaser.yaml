@@ -1,0 +1,36 @@
+# Release config for bwkeyssh: raw binaries (no archives) so that
+# "bwkeyssh update" and the WSL setup can download and copy them as is.
+version: 2
+project_name: bwkeyssh
+
+builds:
+  - id: bwkeyssh
+    main: ./cmd/bwkeyssh
+    binary: bwkeyssh
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, windows, darwin]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/letkode/bwkeyssh/internal/buildinfo.Version={{ .Version }}
+      - -X github.com/letkode/bwkeyssh/internal/buildinfo.Commit={{ .ShortCommit }}
+
+archives:
+  - formats: [binary]
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
