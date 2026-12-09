@@ -592,3 +592,24 @@ func TestClassifyRealBWMessages(t *testing.T) {
 		})
 	}
 }
+
+func TestTrimOutputDropsNodeNoise(t *testing.T) {
+	in := "(node:12010) [DEP0040] DeprecationWarning: The `punycode` module is deprecated.\n(Use `node --trace-deprecation ...` to show where the warning was created)\nVault is locked.\n"
+	if got := trimOutput(in); got != "Vault is locked." {
+		t.Fatalf("trimOutput = %q", got)
+	}
+}
+
+func TestUnlockEmptyPassword(t *testing.T) {
+	h := newHarness(t, defaultState(), "")
+	h.bw.Password = func() ([]byte, error) { return []byte{}, nil }
+	err := h.bw.Unlock(context.Background())
+	if !errors.Is(err, ErrInvalidPassword) {
+		t.Fatalf("Unlock with an empty password = %v, want ErrInvalidPassword", err)
+	}
+	for _, c := range h.read().Log {
+		if len(c.Args) > 0 && c.Args[0] == "unlock" {
+			t.Fatal("bw unlock must not run with an empty password")
+		}
+	}
+}

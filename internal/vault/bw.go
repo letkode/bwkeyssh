@@ -119,8 +119,17 @@ func (b *BW) run(ctx context.Context, stdin []byte, extraEnv []string, args ...s
 	return stdout.Bytes(), nil
 }
 
+// trimOutput keeps the useful part of bw's stderr: Node's deprecation noise
+// is dropped and the rest is cut to a readable length.
 func trimOutput(s string) string {
-	s = strings.TrimSpace(s)
+	var kept []string
+	for line := range strings.SplitSeq(s, "\n") {
+		if strings.HasPrefix(line, "(node:") || strings.HasPrefix(line, "(Use `node") {
+			continue
+		}
+		kept = append(kept, line)
+	}
+	s = strings.TrimSpace(strings.Join(kept, "\n"))
 	if len(s) > 300 {
 		s = s[:300] + "…"
 	}
@@ -259,6 +268,10 @@ func (b *BW) Unlock(ctx context.Context) error {
 		return fmt.Errorf("read master password: %w", err)
 	}
 	defer clear(password)
+	if len(password) == 0 {
+		// bw would fail with its own English message; this asks again.
+		return ErrInvalidPassword
+	}
 
 	envName := buildinfo.EnvPrefix() + "BW_PASSWORD"
 	out, err := b.run(ctx, nil, []string{envName + "=" + string(password)}, "unlock", "--passwordenv", envName, "--raw")

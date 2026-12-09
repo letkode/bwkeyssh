@@ -12,6 +12,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Corregido
 
+- Una contraseña maestra vacía se trata como incorrecta y se vuelve a preguntar, en lugar de mostrar el error en inglés de `bw`.
+- Los errores de `bw` ya no incluyen el aviso `DeprecationWarning` de Node.
 - `keys import`: una passphrase vacía en una llave cifrada se trata como incorrecta y se vuelve a preguntar, en lugar de fallar con `bcrypt_pbkdf: empty password`.
 - Una contraseña maestra incorrecta se reconoce también con `bw` 2026.11.1 (`Cryptography error, The decryption operation failed`); antes se reintentaba como si fuera un fallo de red.
 - `bw` se ejecuta con `BW_NOINTERACTION=true`: nunca pregunta la contraseña por su cuenta; los secretos solo llegan por entorno o stdin.
