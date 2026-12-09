@@ -1,13 +1,14 @@
 # Development image: Go toolchain plus lint, vuln and test-data tools.
-FROM golang:1.27-trixie
+# Keep these versions in step with .github/workflows/*.yml.
+FROM golang:1.27.5-trixie
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends openssh-client putty-tools make git \
     && rm -rf /var/lib/apt/lists/*
 
 ENV GOBIN=/usr/local/bin
-RUN go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest \
-    && go install golang.org/x/vuln/cmd/govulncheck@latest \
+RUN go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 \
+    && go install golang.org/x/vuln/cmd/govulncheck@v1.10.0 \
     && rm -rf /root/.cache /go/pkg
 
 # Run as the host user so files created in the bind mount keep the right owner.
