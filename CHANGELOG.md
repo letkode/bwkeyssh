@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Corregido
+
+- `bw` se ejecuta con `BW_NOINTERACTION=true`: nunca pregunta la contraseña por su cuenta; los secretos solo llegan por entorno o stdin.
+
 ## [0.1.0] - 2026-12-09
 
 Fase F1: gestión de llaves. Probada solo con un `bw` simulado; falta la validación con un `bw` real (ver `PLAN.md`, sección 12).

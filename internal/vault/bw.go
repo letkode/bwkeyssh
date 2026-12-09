@@ -77,12 +77,12 @@ func (b *BW) baseEnv() []string {
 	if env == nil {
 		env = os.Environ()
 	}
-	out := make([]string, 0, len(env)+2)
+	out := make([]string, 0, len(env)+3)
 	hasNode := false
 	for _, kv := range env {
 		switch {
-		case strings.HasPrefix(kv, "BW_SESSION="):
-			continue // ours replaces it
+		case strings.HasPrefix(kv, "BW_SESSION="), strings.HasPrefix(kv, "BW_NOINTERACTION="):
+			continue // ours replaces them
 		case strings.HasPrefix(kv, "NODE_OPTIONS=") && len(kv) > len("NODE_OPTIONS="):
 			hasNode = true
 		}
@@ -91,7 +91,8 @@ func (b *BW) baseEnv() []string {
 	if !hasNode {
 		out = append(out, "NODE_OPTIONS="+nodeOptions)
 	}
-	return out
+	// bw must never prompt on its own: every secret reaches it by env or stdin.
+	return append(out, "BW_NOINTERACTION=true")
 }
 
 // run executes bw and returns its standard output. extraEnv entries are set

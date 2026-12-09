@@ -552,3 +552,19 @@ func TestLock(t *testing.T) {
 		t.Fatalf("last bw call = %v, want lock", log[len(log)-1].Args)
 	}
 }
+
+func TestBaseEnvForbidsPrompts(t *testing.T) {
+	b := &BW{Environ: []string{"BW_NOINTERACTION=false", "BW_SESSION=old", "PATH=/bin"}}
+	var interaction []string
+	for _, kv := range b.baseEnv() {
+		if strings.HasPrefix(kv, "BW_NOINTERACTION=") {
+			interaction = append(interaction, kv)
+		}
+		if strings.HasPrefix(kv, "BW_SESSION=") {
+			t.Fatalf("baseEnv kept %q", kv)
+		}
+	}
+	if len(interaction) != 1 || interaction[0] != "BW_NOINTERACTION=true" {
+		t.Fatalf("BW_NOINTERACTION entries = %v, want exactly BW_NOINTERACTION=true", interaction)
+	}
+}
