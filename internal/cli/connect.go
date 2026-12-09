@@ -1,0 +1,139 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/letkode/bwkeyssh/internal/buildinfo"
+	"github.com/letkode/bwkeyssh/internal/ui"
+)
+
+func newConnectCmd(a *app) *cobra.Command {
+	name := buildinfo.Name
+	return &cobra.Command{
+		Use:   "connect [-i llave] destino [opciones de ssh...]",
+		Short: "Conecta por ssh usando una llave de Bitwarden",
+		Long: "Ejecuta ssh -i ~/.ssh/<llave>.pub -o IdentitiesOnly=yes con el resto de los argumentos tal cual, así ssh solo\n" +
+			"ofrece esa llave del agente (evita «Too many authentication failures»). Sin -i usa la llave por defecto\n" +
+			"(keys.default_key). -i recibe solo el nombre de la llave, sin ruta ni .pub, y puede ir en cualquier posición\n" +
+			"hasta un «--». El código de salida es el de ssh.\n\n" +
+			"Si el .pub no existe, créalo con: " + name + " keys pub <llave>.",
+		Example: "  " + name + " connect deploy@servidor.ejemplo.com\n" +
+			"  " + name + " connect -i produccion ubuntu@prod.ejemplo.com -p 2222\n" +
+			"  " + name + " connect mi-servidor -L 8080:localhost:80",
+		// ssh has options of its own (-p, -L, ...): they all go through.
+		DisableFlagParsing: true,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			rest, help, err := a.takeGlobalFlags(cmd, args)
+			if err != nil {
+				return err
+			}
+			if help {
+				return cmd.Help()
+			}
+			keyName, sshArgs, err := splitConnectArgs(rest)
+			if err != nil {
+				return err
+			}
+			l, err := a.loadConfig(nil)
+			if err != nil {
+				return err
+			}
+			if keyName == "" {
+				keyName = l.Config.Keys.DefaultKey
+			}
+			if !validKeyName(keyName) {
+				return ui.UsageError("indica solo el nombre de la llave, sin ruta", "nombre de llave no válido: %q", keyName)
+			}
+			plat, err := a.platform()
+			if err != nil {
+				return fmt.Errorf("detect platform: %w", err)
+			}
+			pub := filepath.Join(plat.SSHDir(), keyName+".pub")
+			if _, err := os.Stat(pub); err != nil {
+				return &ui.UserError{
+					Msg:  fmt.Sprintf("falta %s", pub),
+					Hint: fmt.Sprintf("créalo con: %s keys pub %s", buildinfo.Name, keyName),
+					Code: ui.ExitError, Err: err,
+				}
+			}
+			code, err := a.runSSH(cmd.Context(), append([]string{"-i", pub, "-o", "IdentitiesOnly=yes"}, sshArgs...))
+			switch {
+			case errors.Is(err, errSSHNotFound):
+				return &ui.UserError{Msg: "no se encontró el cliente ssh", Hint: "instala OpenSSH y comprueba que esté en el PATH", Code: ui.ExitError, Err: err}
+			case err != nil:
+				return &ui.UserError{Msg: "no se pudo ejecutar ssh", Code: ui.ExitError, Err: err}
+			case code != 0:
+				return &ui.SilentExit{Code: code}
+			}
+			return nil
+		},
+	}
+}
+
+// takeGlobalFlags applies the long global options (--no-input, --config, ...)
+// that come first, since flag parsing is off for this command, and returns the
+// rest. Short ones are not touched: -v and the like belong to ssh. help
+// reports -h/--help before the destination.
+func (a *app) takeGlobalFlags(cmd *cobra.Command, args []string) (rest []string, help bool, err error) {
+	global := cmd.Root().PersistentFlags()
+	i := 0
+	for i < len(args) && strings.HasPrefix(args[i], "--") && args[i] != "--" {
+		arg := args[i]
+		name, _, hasValue := strings.Cut(strings.TrimPrefix(arg, "--"), "=")
+		if name == "help" {
+			return nil, true, nil
+		}
+		flag := global.Lookup(name)
+		if flag == nil {
+			break // an ssh option: from here on it is all ssh's
+		}
+		n := 1
+		if flag.Value.Type() != "bool" && !hasValue {
+			n = 2
+		}
+		if i+n > len(args) {
+			return nil, false, ui.UsageError(helpHint(cmd), "la opción %s necesita un valor", arg)
+		}
+		if err := global.Parse(args[i : i+n]); err != nil {
+			return nil, false, ui.UsageError(helpHint(cmd), "opción inválida: %v", err)
+		}
+		i += n
+	}
+	if i < len(args) && args[i] == "-h" {
+		return nil, true, nil
+	}
+	return args[i:], false, nil
+}
+
+// splitConnectArgs takes -i <llave> out of args (anywhere before "--") and
+// returns the key name and what is left for ssh.
+func splitConnectArgs(args []string) (keyName string, sshArgs []string, err error) {
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--" {
+			sshArgs = append(sshArgs, args[i:]...)
+			break
+		}
+		if args[i] != "-i" {
+			sshArgs = append(sshArgs, args[i])
+			continue
+		}
+		if i+1 >= len(args) {
+			return "", nil, ui.UsageError("indica el nombre de la llave: -i mi-llave", "-i necesita el nombre de una llave")
+		}
+		i++
+		keyName = strings.TrimSuffix(args[i], ".pub")
+		if !validKeyName(keyName) {
+			return "", nil, ui.UsageError("-i recibe solo el nombre de la llave (sin ruta ni .pub)", "nombre de llave no válido: %q", args[i])
+		}
+	}
+	if len(sshArgs) == 0 {
+		return "", nil, ui.UsageError("ejemplo: "+buildinfo.Name+" connect usuario@servidor", "falta el destino")
+	}
+	return keyName, sshArgs, nil
+}

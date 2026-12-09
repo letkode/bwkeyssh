@@ -192,9 +192,10 @@ export.format           = "pem"         variable BWKEYSSH_EXPORT_FORMAT
 | `bwkeyssh host list [--json]` | Lista los hosts administrados (alias, servidor, usuario, puerto, llave). |
 | `bwkeyssh host rm <alias>` | Quita un host; la llave y su `.pub` no se tocan. |
 | `bwkeyssh host authorize <alias> [--with <llave>]` | Agrega la llave del host a `authorized_keys` del servidor (como `ssh-copy-id`). |
+| `bwkeyssh connect [-i llave] destino [opciones de ssh...]` | Conecta por `ssh` ofreciendo solo esa llave del agente. |
 | `bwkeyssh lock` | Bloquea Bitwarden y borra la sesión guardada. |
 
-El comando `connect`, agente (`setup`, `doctor`, `bridge`) y el resto llegan en las fases F2 y F3 (ver [`PLAN.md`](PLAN.md)).
+Agente (`setup`, `doctor`, `bridge`) y el resto llegan en la fase F3 (ver [`PLAN.md`](PLAN.md)).
 
 ### Trabajar con las llaves
 
@@ -273,6 +274,16 @@ Con `ssh.pubkey_unbound = true` (valor por defecto) se añade `PubkeyAuthenticat
 `host list` muestra los bloques del archivo (también los que escribiste a mano ahí) y `host rm <alias>` quita uno con los comentarios pegados encima, dejando un respaldo. Ambos aceptan `--target` en WSL.
 
 `host authorize <alias>` conecta al servidor con una llave que ya tenga acceso (`--with`, por defecto `keys.default_key`; si no hay ninguna, `ssh` pregunta la contraseña) y agrega al `~/.ssh/authorized_keys` del servidor la llave del host, creando la carpeta y dejando los permisos en `700`/`600`. No duplica la línea si ya está, aunque tenga otro comentario. Si no puede, muestra el comando `ssh-copy-id` exacto. Necesita el `.pub` del host en `~/.ssh` (`keys pub <llave>`).
+
+### Conectar
+
+```bash
+bwkeyssh connect deploy@servidor.ejemplo.com                    # con la llave por defecto
+bwkeyssh connect -i produccion ubuntu@prod.ejemplo.com -p 2222  # con otra llave y opciones de ssh
+bwkeyssh connect mi-servidor -L 8080:localhost:80
+```
+
+Ejecuta `ssh -i ~/.ssh/<llave>.pub -o IdentitiesOnly=yes <el resto>`: `ssh` solo ofrece esa llave del agente, lo que evita `Too many authentication failures` cuando el agente tiene muchas. `-i` recibe solo el nombre de la llave (sin ruta ni `.pub`) y puede ir en cualquier posición hasta un `--`; todo lo demás pasa tal cual a `ssh` (incluido `-v`, que es de `ssh`). El código de salida es el de `ssh`. Si falta el `.pub`, indica `bwkeyssh keys pub <llave>`. Para esta forma corta puedes definir en tu shell `sshb() { bwkeyssh connect "$@"; }`.
 
 ### Códigos de salida
 

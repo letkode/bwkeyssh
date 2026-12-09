@@ -35,6 +35,12 @@ func (e *UserError) Error() string {
 
 func (e *UserError) Unwrap() error { return e.Err }
 
+// SilentExit ends the process with Code without printing anything: the
+// command already said what there was to say (a program it ran failed).
+type SilentExit struct{ Code int }
+
+func (e *SilentExit) Error() string { return fmt.Sprintf("exit status %d", e.Code) }
+
 // UsageError builds a UserError for wrong flags or arguments (exit code 2).
 func UsageError(hint, format string, args ...any) *UserError {
 	return &UserError{Msg: fmt.Sprintf(format, args...), Hint: hint, Code: ExitUsage}
@@ -44,6 +50,10 @@ func UsageError(hint, format string, args ...any) *UserError {
 func ExitCode(err error) int {
 	if err == nil {
 		return ExitOK
+	}
+	var se *SilentExit
+	if errors.As(err, &se) {
+		return se.Code
 	}
 	var ue *UserError
 	if errors.As(err, &ue) && ue.Code != 0 {
@@ -65,7 +75,8 @@ func PrintErrorVerbose(w io.Writer, err error) {
 }
 
 func printError(w io.Writer, err error, verbose bool) {
-	if err == nil {
+	var se *SilentExit
+	if err == nil || errors.As(err, &se) {
 		return
 	}
 	var ue *UserError

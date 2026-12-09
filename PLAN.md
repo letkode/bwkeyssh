@@ -201,7 +201,7 @@ Reglas de dependencia entre paquetes: `cli` puede usar todos; `vault` puede usar
   - Al final muestra el comando para autorizar la llave en el servidor (ver T2.4).
 - [x] **T2.3 `bwkeyssh host list [--json]` y `bwkeyssh host rm <alias>`.**
 - [x] **T2.4 `bwkeyssh host authorize <alias> [--with <llave-con-acceso>]`.** Equivalente a `ssh-copy-id`: conecta con `ssh` usando la llave que ya tiene acceso y agrega la `.pub` del host (o la por defecto) a `~/.ssh/authorized_keys` del servidor si no está, con permisos correctos. Si no puede, imprime el comando `ssh-copy-id` exacto.
-- [ ] **T2.5 `bwkeyssh connect [-i llave] destino [opciones ssh...]`.** Ejecuta `ssh -i ~/.ssh/<llave>.pub -o IdentitiesOnly=yes <resto>`; llave por defecto si no hay `-i`. `-i` recibe solo el nombre (sin ruta ni `.pub`) y puede ir en cualquier posición; el resto de argumentos pasa tal cual a `ssh`. Error claro si falta el `.pub`, sugiriendo `bwkeyssh keys pub <llave>`.
+- [x] **T2.5 `bwkeyssh connect [-i llave] destino [opciones ssh...]`.** Ejecuta `ssh -i ~/.ssh/<llave>.pub -o IdentitiesOnly=yes <resto>`; llave por defecto si no hay `-i`. `-i` recibe solo el nombre (sin ruta ni `.pub`) y puede ir en cualquier posición; el resto de argumentos pasa tal cual a `ssh`. Error claro si falta el `.pub`, sugiriendo `bwkeyssh keys pub <llave>`.
 
 **Fin de F2:** detenerse y resumir.
 
@@ -414,3 +414,12 @@ socket = "auto"
   - Los textos de la llave privada pasan por `string` al decodificar el JSON de `bw` (no se pueden borrar de memoria); los `[]byte` propios sí se borran con `clear()`.
   - La ACL de Windows para la caché de sesión (`icacls`) compila y se revisa en CI, pero no se probó en un Windows real.
   - Las preguntas interactivas de `huh` (selección con búsqueda) no tienen pruebas automáticas; los comandos se probaron con un prompter simulado.
+
+- **F2 — decisiones y límites:**
+  - `sshconfig` edita por líneas, sin un parser completo: un bloque es sus comentarios pegados encima + la línea `Host` + sus opciones; los comentarios sueltos y las líneas en blanco entre bloques no pertenecen a ninguno y nunca se tocan. Reemplazar un host conserva las opciones que el usuario añadió a mano (p. ej. `ProxyJump`) y los comentarios propios sobre el bloque; solo cambia la cabecera `# alias - administrado por … (fecha)`. Repetir con los mismos datos no escribe ni respalda aunque cambie la fecha. Un `~/.ssh/config` que es enlace simbólico se edita en su destino. Un bloque marcado sin cerrar es un error: no se toca el archivo.
+  - `ssh` expande `~` del `Include` con la base de datos de usuarios, no con `$HOME`: por eso `EnsureInclude` recibe la ruta como parámetro y la prueba con `ssh -G` usa una ruta absoluta. Con `~/.ssh/bwkeyssh/hosts.conf` real y `HOME` propio, `ssh -G` sí refleja el bloque (comprobado con el binario).
+  - `host add --key` y el caso por defecto no usan Bitwarden: solo avisan si falta el `.pub` (`keys pub <llave>`). `--new-key` sí: crea el elemento antes de tocar el config, y si ya existe una llave con ese nombre la reutiliza, así que se puede repetir tras un fallo a medias. Las notas del elemento dicen «Generada el …».
+  - `--agent`: sin `IdentityFile` ni `IdentitiesOnly`; el pipe `\\.\pipe\openssh-ssh-agent` solo se escribe en configs de Windows. Fuera de WSL/Windows el destino por defecto de `--agent` es el local (un `--target windows` explícito allí es error).
+  - `host authorize` usa el config del sistema donde corre (el `ssh` que ejecuta lee ese). Envía el script por stdin (`ssh <alias> sh -s`), sin depender del shell remoto; compara por el cuerpo base64 de la llave (otro comentario cuenta como presente); `BatchMode=yes` sin terminal. Sin `--with` usa `keys.default_key`; si no tiene acceso, `ssh` pregunta la contraseña.
+  - `connect` desactiva el análisis de opciones de cobra para que `-p`, `-L`, `-v`… lleguen a `ssh`; solo aplica las opciones globales largas (`--config`, `--no-input`…) que van primero. `-i` se busca hasta un `--`. Devuelve el código de `ssh` (`ui.SilentExit`, sin mensaje extra).
+  - **No probado:** contra un servidor real (`host authorize`, `connect`), en un Windows real (config con CRLF, `IdentityAgent` con el pipe) ni con JetBrains Gateway. Las pruebas usan `ssh -G`, un `sh` real para el script y un `ssh` de mentira para los procesos.

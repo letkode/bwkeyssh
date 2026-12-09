@@ -10,6 +10,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 - `host add [alias] [host] [usuario] [puerto]` con `--key`, `--new-key`, `--agent` y `--target`: escribe el bloque en `~/.ssh/bwkeyssh/hosts.conf` y deja el `Include` marcado al inicio de `~/.ssh/config` (en WSL, también el de Windows). `--new-key` crea una llave Ed25519 en Bitwarden y se puede repetir.
 - `host list [--json]` y `host rm <alias>`.
+- `connect [-i llave] destino [opciones de ssh...]`: ejecuta `ssh -i ~/.ssh/<llave>.pub -o IdentitiesOnly=yes` con el resto de argumentos tal cual; devuelve el código de salida de `ssh`.
 - `host authorize <alias> [--with <llave>]`: agrega la llave del host a `~/.ssh/authorized_keys` del servidor, sin duplicar y con permisos correctos; si falla, imprime el `ssh-copy-id` exacto.
 - Paquete interno `sshconfig` (base de `host`): edita `~/.ssh/bwkeyssh/hosts.conf` y mantiene un `Include` marcado al inicio de `~/.ssh/config`. Conserva comentarios, bloques ajenos, CRLF/BOM y enlaces simbólicos; respalda antes de escribir; es idempotente.
 

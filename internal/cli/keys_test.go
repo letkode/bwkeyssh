@@ -85,6 +85,7 @@ type world struct {
 	now    time.Time
 	// sshCapture replaces the ssh client when set.
 	sshCapture func(ctx context.Context, args []string, stdin io.Reader) ([]byte, error)
+	sshRun     func(ctx context.Context, args []string) (int, error)
 	out        bytes.Buffer
 	errOut     bytes.Buffer
 }
@@ -116,6 +117,7 @@ func (w *world) run(args ...string) int {
 	a.vaultFactory = func() vault.Vault { return w.vault }
 	a.clock = func() time.Time { return w.now }
 	a.sshCapture = w.sshCapture
+	a.sshRun = w.sshRun
 	return a.run(append([]string{"--no-input"}, args...))
 }
 

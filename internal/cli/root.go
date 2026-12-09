@@ -43,6 +43,8 @@ type app struct {
 	clock        func() time.Time
 	// sshCapture runs ssh with the given stdin and returns its stdout.
 	sshCapture func(ctx context.Context, args []string, stdin io.Reader) ([]byte, error)
+	// sshRun runs ssh attached to the terminal and returns its exit code.
+	sshRun func(ctx context.Context, args []string) (int, error)
 }
 
 // Execute runs the command line and returns the process exit code.
@@ -100,7 +102,7 @@ func newRootCmd(a *app) *cobra.Command {
 	pf.BoolVarP(&a.opts.Yes, "yes", "y", false, "asume \"sí\" en confirmaciones no destructivas")
 
 	localize(root)
-	root.AddCommand(newVersionCmd(a), newConfigCmd(a), newKeysCmd(a), newHostCmd(a), newLockCmd(a))
+	root.AddCommand(newVersionCmd(a), newConfigCmd(a), newKeysCmd(a), newHostCmd(a), newConnectCmd(a), newLockCmd(a))
 	return root
 }
 
