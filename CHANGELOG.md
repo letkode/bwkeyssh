@@ -11,6 +11,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - `README.md` con instalación, configuración (archivo, variables de entorno, precedencia, llaves de organización) y desarrollo.
 - Este `CHANGELOG.md`.
 
+### Corregido
+
+- Las contraseñas se leen como bytes con `x/term`, para poder borrarlas de memoria después de usarlas.
+- La carpeta de usuario de Windows se detecta bien desde WSL aunque el nombre tenga tildes o eñes (`José`, `Muñoz`).
+
+### Seguridad
+
+- CI y release usan actions fijadas por SHA y versiones fijas de Go y de las herramientas; el release solo publica si pasan vet, pruebas, lint y govulncheck. Dependabot propone las actualizaciones.
+
 ### Decidido
 
 - Versión mínima soportada: Bitwarden escritorio **2025.1.2** y CLI `bw` **2025.1.2**. Con versiones menores, `setup` y `doctor` mostrarán un aviso sin bloquear.
