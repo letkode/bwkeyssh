@@ -164,7 +164,7 @@ Reglas de dependencia entre paquetes: `cli` puede usar todos; `vault` puede usar
   - `Fingerprint(pub) string` (`SHA256:...`), `AuthorizedKey(pub, comment) string`.
   - PPK: seguir la especificación de PuTTY (formato de archivo PPK, apéndice de la documentación de PuTTY). v3 usa Argon2 para derivar la clave cuando hay passphrase y HMAC-SHA-256 para el MAC; v2 usa SHA-1. Validar contra los archivos de `puttygen` de T1.1 en vez de asumir parámetros.
   - Acepta: para cada archivo de `testdata`, `Detect` acierta, `Parse` da la huella del manifiesto y `Format → Parse` vuelve a dar la misma huella en todos los formatos de salida. Si `ssh-keygen` y `puttygen` existen, leen lo exportado.
-- [ ] **T1.3 Paquete `vault`.** Implementación con el CLI `bw` (proceso hijo, nunca shell):
+- [x] **T1.3 Paquete `vault`.** Implementación con el CLI `bw` (proceso hijo, nunca shell):
   - Siempre con `NODE_OPTIONS="--dns-result-order=ipv4first --no-network-family-autoselection"` (ver sección 10) salvo que el usuario ya defina `NODE_OPTIONS`.
   - `BW_SESSION` se pasa por variable de entorno al proceso hijo, nunca como argumento.
   - Reintentos: hasta 4 intentos con espera de 3, 6, 9 y 12 s en `sync`, `create`, `edit`. Si `sync` falla tras los reintentos, el comando se detiene **sin modificar nada** (sin sincronizar no se sabe qué existe).
