@@ -112,9 +112,12 @@ func (s *setupRun) installService(command []string) bridgeMode {
 		}
 	}
 	s.enableLinger()
-	if changed {
+	switch {
+	case changed:
 		s.ok("servicio del puente instalado: %s", unit)
-	} else {
+	case s.updated:
+		s.ok("servicio del puente reiniciado con la versión nueva: %s", unit)
+	default:
 		s.ok("servicio del puente sin cambios: %s", unit)
 	}
 	return bridgeService
