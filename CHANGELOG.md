@@ -6,6 +6,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Agregado
+
+- `setup` ofrece instalar lo que falte y solo actúa con tu confirmación (o `--install-missing`): el CLI `bw` desde los releases de Bitwarden con su SHA-256 verificado, `linger` con `sudo` y deshabilitar el servicio `ssh-agent` de Windows (con el permiso de administrador de Windows).
+- El perfil agrega `~/.local/bin` al `PATH` cuando los programas viven ahí y falta.
+
+### Corregido
+
+- `setup` sin agente ya no imprime los errores internos de cada socket (están en `--verbose`).
+
 ## [0.3.0] - 2026-12-10
 
 Fase F3: agente, puente de WSL, `setup`, diagnóstico y actualización. Primera versión pública y firmada.

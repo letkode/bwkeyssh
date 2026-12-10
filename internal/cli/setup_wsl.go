@@ -131,9 +131,22 @@ func (s *setupRun) enableLinger() {
 	if err == nil && strings.TrimSpace(string(out)) == "Linger=yes" {
 		return
 	}
-	if _, err := s.runCommand(s.ctx, "loginctl", "enable-linger"); err != nil {
-		s.warn("no se pudo activar linger; el puente corre mientras haya una sesión de WSL abierta")
+	if _, err := s.runCommand(s.ctx, "loginctl", "enable-linger"); err == nil {
+		return
 	}
+	manual := "sudo loginctl enable-linger " + s.getenv("USER")
+	interactive := s.askPrompter().Interactive()
+	if s.consent("¿Activar linger con sudo, para que el puente siga sin terminales abiertas? Puede pedir tu contraseña") {
+		args := []string{"loginctl", "enable-linger", s.getenv("USER")}
+		if !interactive {
+			args = append([]string{"-n"}, args...) // never wait for a password
+		}
+		if _, err := s.runCommand(s.ctx, "sudo", args...); err == nil {
+			s.ok("linger activado")
+			return
+		}
+	}
+	s.warn("linger no está activo: el puente corre mientras haya una sesión de WSL abierta; actívalo con: %s", manual)
 }
 
 // systemdQuote quotes one word of ExecStart.

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -22,6 +23,9 @@ import (
 	"github.com/letkode/bwkeyssh/internal/update"
 )
 
+// localBinPath adds ~/.local/bin to the PATH only when it is not there.
+const localBinPath = `case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac`
+
 const nodeOptionsExport = `export NODE_OPTIONS="--dns-result-order=ipv4first --no-network-family-autoselection"`
 
 // disableServiceHint is the PowerShell that frees the agent pipe for Bitwarden.
@@ -35,6 +39,8 @@ func bwTooOld(version string) bool { return update.Newer(minBWVersion, version) 
 type setupOptions struct {
 	replaceLegacy bool
 	windowsExe    string
+	// installMissing consents beforehand to installing what is missing.
+	installMissing bool
 }
 
 // setupRun carries the state of one run of setup.
@@ -48,6 +54,11 @@ type setupRun struct {
 	// updated is set when a new executable was installed: the running
 	// bridge is then the old program.
 	updated bool
+	// bw is the executable to run: a full path when just installed.
+	bw string
+	// localBin is set when programs live in ~/.local/bin, which a new
+	// system may not have in its PATH.
+	localBin bool
 }
 
 // ok, warn and fail print the result of a step; fail makes setup exit 1.
@@ -71,7 +82,8 @@ func newSetupCmd(a *app) *cobra.Command {
 		Long: "Revisa bw y el agente, instala en WSL el puente como servicio de usuario, agrega al perfil del shell un bloque\n" +
 			"marcado (SSH_AUTH_SOCK, NODE_OPTIONS y la función sshb), asegura el Include de la configuración SSH y\n" +
 			"comprueba cuántas llaves se ven. Se puede repetir: solo cambia lo que falta, con respaldo .bak-<fecha>.\n\n" +
-			"En WSL necesita el ejecutable de Windows de la misma versión: junto a este programa o con --windows-exe.",
+			"Si falta algo (bw, linger, el servicio ssh-agent de Windows por deshabilitar) lo ofrece y solo actúa si dices\n" +
+			"que sí; sin terminal, solo con --install-missing. En WSL descarga el ejecutable de Windows de esta versión.",
 		Example: "  " + name + " setup\n  " + name + " setup --windows-exe ~/" + name + "_windows_amd64.exe",
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -95,11 +107,33 @@ func newSetupCmd(a *app) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&opts.replaceLegacy, "replace-legacy", false, "reemplaza la versión anterior (servicio y bloques del perfil) sin preguntar")
+	cmd.Flags().BoolVar(&opts.installMissing, "install-missing", false, "instala o activa lo que falte sin preguntar")
 	cmd.Flags().StringVar(&opts.windowsExe, "windows-exe", "", "WSL: ejecutable de Windows a instalar")
 	return cmd
 }
 
+// consent asks before installing or changing something outside this tool.
+// --yes is not enough: only an answer or --install-missing.
+func (s *setupRun) consent(question string) bool {
+	if s.opts.installMissing {
+		return true
+	}
+	prompt := s.askPrompter()
+	if !prompt.Interactive() {
+		return false
+	}
+	answer, err := prompt.Confirm(ui.ConfirmQuestion{
+		Question:    ui.Question{Title: question, Flag: "--install-missing"},
+		Destructive: true,
+	})
+	return err == nil && answer
+}
+
 func (s *setupRun) run() {
+	s.bw = "bw"
+	if self, err := s.executablePath(); err == nil && s.plat.Kind() != platform.Windows {
+		s.localBin = filepath.Dir(self) == filepath.Join(s.plat.HomeDir(), ".local", "bin")
+	}
 	s.checkBW()
 	agentFree := s.checkWindowsAgentService()
 
@@ -118,17 +152,48 @@ func (s *setupRun) run() {
 	s.checkSession()
 }
 
+// bwInstallPath is where setup puts the Bitwarden CLI.
+func (s *setupRun) bwInstallPath() string {
+	if s.plat.Kind() == platform.Windows {
+		return filepath.Join(s.plat.HomeDir(), "AppData", "Local", buildinfo.Name, "bin", "bw.exe")
+	}
+	return filepath.Join(s.plat.HomeDir(), ".local", "bin", "bw")
+}
+
 func (s *setupRun) checkBW() {
-	out, err := s.runCommand(s.ctx, "bw", "--version")
-	switch {
-	case errors.Is(err, exec.ErrNotFound):
-		s.fail("no se encontró bw: instálalo desde https://bitwarden.com/help/cli/ y vuelve a ejecutar setup")
+	out, err := s.runCommand(s.ctx, s.bw, "--version")
+	if errors.Is(err, exec.ErrNotFound) {
+		dest := s.bwInstallPath()
+		switch {
+		case fileExists(dest):
+			s.warn("bw está en %s, que no está en el PATH de esta terminal", dest)
+		case s.consent("Falta bw, el CLI de Bitwarden. ¿Descargarlo de Bitwarden e instalarlo en " + dest + "?"):
+			client := update.Client{Repo: update.BitwardenRepo}
+			if s.bwReleases != nil {
+				client = s.bwReleases()
+			}
+			_, _ = fmt.Fprintln(s.stderr, "Descargando bw…")
+			version, err := client.FetchBW(s.ctx, goosOf(s.plat.Kind()), runtime.GOARCH, dest)
+			if err != nil {
+				s.fail("no se pudo instalar bw: %v; instálalo desde https://bitwarden.com/help/cli/", err)
+				return
+			}
+			s.ok("bw %s descargado de Bitwarden y verificado: %s", version, dest)
+		default:
+			s.fail("no se encontró bw: repite setup y acepta instalarlo (o usa --install-missing), o instálalo desde https://bitwarden.com/help/cli/")
+			return
+		}
+		s.bw = dest
+		s.localBin = s.plat.Kind() != platform.Windows
+		out, err = s.runCommand(s.ctx, s.bw, "--version")
+	}
+	switch version := strings.TrimSpace(string(out)); {
 	case err != nil:
 		s.fail("bw no responde: %v", err)
-	case bwTooOld(strings.TrimSpace(string(out))):
-		s.warn("bw %s es anterior a la %s, la mínima admitida: actualízalo", strings.TrimSpace(string(out)), minBWVersion)
+	case bwTooOld(version):
+		s.warn("bw %s es anterior a la %s, la mínima admitida: actualízalo", version, minBWVersion)
 	default:
-		s.ok("bw %s", strings.TrimSpace(string(out)))
+		s.ok("bw %s", version)
 	}
 }
 
@@ -148,10 +213,31 @@ func (s *setupRun) checkWindowsAgentService() bool {
 	case err != nil:
 		s.warn("no se pudo revisar el servicio ssh-agent de Windows (%v); debe estar deshabilitado", err)
 	default:
+		if s.disableWindowsAgentService() {
+			s.ok("servicio ssh-agent de Windows detenido y deshabilitado")
+			return true
+		}
 		s.fail("el servicio ssh-agent de Windows está activo y compite con Bitwarden; %s; luego repite setup", disableServiceHint)
 		return false
 	}
 	return true
+}
+
+// disableWindowsAgentService stops the service through an elevated
+// PowerShell: Windows shows its own permission prompt.
+func (s *setupRun) disableWindowsAgentService() bool {
+	// Without a terminal nobody is there to answer the Windows prompt.
+	if !s.askPrompter().Interactive() ||
+		!s.consent("El servicio ssh-agent de Windows compite con Bitwarden. ¿Deshabilitarlo? Windows pedirá permiso de administrador") {
+		return false
+	}
+	_, err := s.runCommand(s.ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+		"Start-Process powershell.exe -Verb RunAs -Wait -ArgumentList '-NoProfile','-Command','Stop-Service ssh-agent; Set-Service ssh-agent -StartupType Disabled'")
+	if err != nil {
+		return false
+	}
+	out, _ := s.runCommand(s.ctx, "sc.exe", "qc", "ssh-agent")
+	return strings.Contains(string(out), "DISABLED")
 }
 
 func (s *setupRun) ensureInclude() {
@@ -201,6 +287,9 @@ func (s *setupRun) writeProfiles(bridge bridgeMode) {
 		env = append(env, `export SSH_AUTH_SOCK="`+socket+`"`)
 	} else {
 		s.warn("no se encontró el agente de Bitwarden: SSH_AUTH_SOCK no se escribe; actívalo en la app y repite setup")
+	}
+	if s.localBin {
+		env = append(env, localBinPath)
 	}
 	full := append(append([]string(nil), env...), nodeOptionsExport, `sshb() { `+name+` connect "$@"; }`)
 	if bridge == bridgeFromProfile {
@@ -287,12 +376,15 @@ func (s *setupRun) verifyAgent(bridge bridgeMode) {
 	case agent.NoKeys:
 		s.warn("el agente responde sin llaves: desbloquea Bitwarden")
 	default:
-		s.fail("no responde ningún agente: abre Bitwarden y activa su agente SSH (%v)", r.Err)
+		s.fail("no responde ningún agente: abre Bitwarden y activa su agente SSH")
+		if s.app.opts.Verbose {
+			_, _ = fmt.Fprintf(s.stderr, "Detalle: %v\n", r.Err)
+		}
 	}
 }
 
 func (s *setupRun) checkSession() {
-	out, err := s.runCommand(s.ctx, "bw", "status")
+	out, err := s.runCommand(s.ctx, s.bw, "status")
 	if errors.Is(err, exec.ErrNotFound) {
 		return // already reported
 	}
