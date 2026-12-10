@@ -144,6 +144,7 @@ func (a *app) writePub(dir, name, publicKey string) error {
 	if err := fileutil.WriteAtomic(path, []byte(content), 0o644); err != nil { //nolint:gosec // a public key is meant to be readable
 		return err
 	}
+	a.recordPub(path)
 	_, _ = fmt.Fprintf(a.stdout, "ESCRITA      %s\n", path)
 	return nil
 }

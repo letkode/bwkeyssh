@@ -195,6 +195,7 @@ export.format           = "pem"         variable BWKEYSSH_EXPORT_FORMAT
 | `bwkeyssh connect [-i llave] destino [opciones de ssh...]` | Conecta por `ssh` ofreciendo solo esa llave del agente. |
 | `bwkeyssh setup [--replace-legacy] [--windows-exe ruta]` | Deja el equipo listo: puente en WSL, perfil del shell, `Include` y comprobaciones. |
 | `bwkeyssh doctor [--json]` | Revisa la instalación sin cambiar nada y explica cómo arreglar cada problema. |
+| `bwkeyssh uninstall [--purge] [--remove-hosts]` | Quita lo que instaló `setup`. |
 | `bwkeyssh bridge` | Solo WSL: pone el agente de Bitwarden de Windows en `~/.ssh/agent.sock`. |
 | `bwkeyssh lock` | Bloquea Bitwarden y borra la sesión guardada. |
 
@@ -303,6 +304,10 @@ Si encuentra la versión anterior en shell script (servicio `bitwarden-ssh-agent
 ### Diagnosticar (`doctor`)
 
 `bwkeyssh doctor` no cambia nada. Revisa `bw` y su sesión, el servicio `ssh-agent` de Windows, el ejecutable de Windows y el puente (WSL), el agente y sus llaves, `SSH_AUTH_SOCK`, el perfil, el `Include`, el `.pub` de la llave por defecto y los de cada host, y `PubkeyAuthentication unbound`. Cada problema muestra causa y arreglo; sale con `4` si no hay agente y con `1` ante otro error. `bwkeyssh doctor --help` lista además los síntomas que solo se ven al conectar.
+
+### Desinstalar (`uninstall`)
+
+Detiene y elimina el puente y su socket, quita los bloques marcados de los perfiles y de `~/.ssh/config` (con respaldo `.bak-<fecha>`) y borra el `bwkeyssh.exe` de Windows. Antes de borrar `hosts.conf` pregunta; sin terminal lo conserva, salvo `--remove-hosts`. No toca Bitwarden, ni el programa, ni `config.toml`. Con `--purge` borra además la sesión guardada y los `.pub` que la herramienta escribió (los anota en `generated-pubs.txt`, junto a la configuración; los escritos con versiones anteriores a esta no están anotados y se conservan).
 
 ### Códigos de salida
 
