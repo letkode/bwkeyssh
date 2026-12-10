@@ -17,6 +17,7 @@ import (
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
 	"github.com/letkode/bwkeyssh/internal/platform"
 	"github.com/letkode/bwkeyssh/internal/ui"
+	"github.com/letkode/bwkeyssh/internal/update"
 	"github.com/letkode/bwkeyssh/internal/vault"
 )
 
@@ -52,6 +53,8 @@ type app struct {
 	executable func() (string, error)
 	probe      func(ctx context.Context, addresses []string) agent.Result
 	sleep      func(time.Duration)
+	// releases reads the published versions.
+	releases func() (update.Client, error)
 }
 
 // Execute runs the command line and returns the process exit code.
@@ -109,7 +112,7 @@ func newRootCmd(a *app) *cobra.Command {
 	pf.BoolVarP(&a.opts.Yes, "yes", "y", false, "asume \"sí\" en confirmaciones no destructivas")
 
 	localize(root)
-	root.AddCommand(newVersionCmd(a), newConfigCmd(a), newKeysCmd(a), newHostCmd(a), newConnectCmd(a), newSetupCmd(a), newDoctorCmd(a), newUninstallCmd(a), newBridgeCmd(a), newRelayCmd(a), newLockCmd(a))
+	root.AddCommand(newVersionCmd(a), newConfigCmd(a), newKeysCmd(a), newHostCmd(a), newConnectCmd(a), newSetupCmd(a), newDoctorCmd(a), newUninstallCmd(a), newUpdateCmd(a), newBridgeCmd(a), newRelayCmd(a), newLockCmd(a))
 	return root
 }
 

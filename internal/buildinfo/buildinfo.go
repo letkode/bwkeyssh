@@ -9,6 +9,9 @@ import "strings"
 // name and environment variable prefix derives from it.
 const Name = "bwkeyssh"
 
+// Repo is the GitHub repository releases are published in.
+const Repo = "letkode/" + Name
+
 // Version and Commit are set with -ldflags "-X" at build time.
 var (
 	Version = "dev"

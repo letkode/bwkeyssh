@@ -17,6 +17,7 @@ import (
 	"github.com/letkode/bwkeyssh/internal/keys"
 	"github.com/letkode/bwkeyssh/internal/platform"
 	"github.com/letkode/bwkeyssh/internal/ui"
+	"github.com/letkode/bwkeyssh/internal/update"
 	"github.com/letkode/bwkeyssh/internal/vault"
 	"github.com/letkode/bwkeyssh/internal/vault/fake"
 )
@@ -91,6 +92,7 @@ type world struct {
 	command    func(ctx context.Context, name string, args ...string) ([]byte, error)
 	executable string
 	probe      func(ctx context.Context, addresses []string) agent.Result
+	releases   func() (update.Client, error)
 	out        bytes.Buffer
 	errOut     bytes.Buffer
 }
@@ -124,6 +126,11 @@ func (w *world) run(args ...string) int {
 	a.sshCapture = w.sshCapture
 	a.sshRun = w.sshRun
 	a.command, a.probe = w.command, w.probe
+	// Never the real release server.
+	a.releases = w.releases
+	if a.releases == nil {
+		a.releases = func() (update.Client, error) { return update.Client{}, update.ErrNoPublicKey }
+	}
 	a.executable = func() (string, error) { return w.executable, nil }
 	a.sleep = func(time.Duration) {}
 	return a.run(append([]string{"--no-input"}, args...))

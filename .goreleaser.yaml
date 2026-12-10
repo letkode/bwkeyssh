@@ -26,6 +26,13 @@ checksum:
   name_template: checksums.txt
   algorithm: sha256
 
+# "update" and "setup" only install files listed in a signed checksums file.
+signs:
+  - cmd: go
+    args: ["run", "./internal/tools/relsign", "sign", "{{ .Version }}", "${artifact}", "${signature}"]
+    artifacts: checksum
+    signature: "${artifact}.sig"
+
 changelog:
   use: github
   sort: asc

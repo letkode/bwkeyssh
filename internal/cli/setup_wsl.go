@@ -13,6 +13,7 @@ import (
 	"github.com/letkode/bwkeyssh/internal/fileutil"
 	"github.com/letkode/bwkeyssh/internal/profile"
 	"github.com/letkode/bwkeyssh/internal/ui"
+	"github.com/letkode/bwkeyssh/internal/update"
 )
 
 // bridgeMode is how the WSL bridge ended up being started.
@@ -286,18 +287,22 @@ func (s *setupRun) installWindowsBinary(dest string) error {
 		s.ok("ejecutable de Windows al día: %s", dest)
 		return nil
 	}
-	if source == "" {
-		return fmt.Errorf("falta el ejecutable de Windows de la versión %s: descarga %s_windows_%s.exe del release y repite con --windows-exe <ruta>",
-			want, buildinfo.Name, runtime.GOARCH)
-	}
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil { //nolint:gosec // a program folder
 		return fmt.Errorf("create %s: %w", filepath.Dir(dest), err)
 	}
 	staged := strings.TrimSuffix(dest, ".exe") + ".new.exe"
-	if err := copyFile(source, staged); err != nil {
-		return fmt.Errorf("no se pudo copiar %s: %w", source, err)
-	}
 	defer func() { _ = os.Remove(staged) }() // no-op once renamed
+	if source != "" {
+		if err := copyFile(source, staged); err != nil {
+			return fmt.Errorf("no se pudo copiar %s: %w", source, err)
+		}
+	} else {
+		if err := s.downloadWindowsBinary(staged); err != nil {
+			return fmt.Errorf("falta el ejecutable de Windows de la versión %s y no se pudo descargar (%w): descarga %s del release y repite con --windows-exe <ruta>",
+				want, err, assetName("windows"))
+		}
+		source = assetName("windows")
+	}
 	got, err := s.versionOf(staged)
 	if err != nil {
 		return fmt.Errorf("%s no se pudo ejecutar desde WSL: %w", source, err)
@@ -305,18 +310,9 @@ func (s *setupRun) installWindowsBinary(dest string) error {
 	if got != want {
 		return fmt.Errorf("%s es la versión %s y este programa es la %s: usa el ejecutable del mismo release", source, got, want)
 	}
-	// A running executable can be renamed on Windows, but not overwritten.
-	old := dest + ".old"
-	_ = os.Remove(old)
-	if fileExists(dest) {
-		if err := os.Rename(dest, old); err != nil {
-			return fmt.Errorf("no se pudo reemplazar %s: %w", dest, err)
-		}
-	}
-	if err := os.Rename(staged, dest); err != nil {
+	if err := update.Replace(dest, staged); err != nil {
 		return fmt.Errorf("no se pudo instalar %s: %w", dest, err)
 	}
-	_ = os.Remove(old)
 	s.updated = true
 	s.ok("ejecutable de Windows instalado: %s", dest)
 	return nil

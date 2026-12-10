@@ -196,6 +196,7 @@ export.format           = "pem"         variable BWKEYSSH_EXPORT_FORMAT
 | `bwkeyssh setup [--replace-legacy] [--windows-exe ruta]` | Deja el equipo listo: puente en WSL, perfil del shell, `Include` y comprobaciones. |
 | `bwkeyssh doctor [--json]` | Revisa la instalación sin cambiar nada y explica cómo arreglar cada problema. |
 | `bwkeyssh uninstall [--purge] [--remove-hosts]` | Quita lo que instaló `setup`. |
+| `bwkeyssh update [--check]` | Actualiza el programa (en WSL, también el de Windows) tras verificar la firma. |
 | `bwkeyssh bridge` | Solo WSL: pone el agente de Bitwarden de Windows en `~/.ssh/agent.sock`. |
 | `bwkeyssh lock` | Bloquea Bitwarden y borra la sesión guardada. |
 
@@ -308,6 +309,10 @@ Si encuentra la versión anterior en shell script (servicio `bitwarden-ssh-agent
 ### Desinstalar (`uninstall`)
 
 Detiene y elimina el puente y su socket, quita los bloques marcados de los perfiles y de `~/.ssh/config` (con respaldo `.bak-<fecha>`) y borra el `bwkeyssh.exe` de Windows. Antes de borrar `hosts.conf` pregunta; sin terminal lo conserva, salvo `--remove-hosts`. No toca Bitwarden, ni el programa, ni `config.toml`. Con `--purge` borra además la sesión guardada y los `.pub` que la herramienta escribió (los anota en `generated-pubs.txt`, junto a la configuración; los escritos con versiones anteriores a esta no están anotados y se conservan).
+
+### Actualizar (`update`)
+
+`bwkeyssh update` descarga la última versión publicada, verifica que la lista de checksums esté **firmada** (Ed25519, con la clave pública incluida en el programa y ligada al número de versión) y que cada archivo coincida, y solo entonces reemplaza el programa. En WSL actualiza también `bwkeyssh.exe` y reinicia el puente. Sin firma válida no instala nada y nunca baja de versión (`--force` reinstala la última). `--check` solo informa. Mientras el repositorio sea privado hace falta un token de solo lectura en `BWKEYSSH_GITHUB_TOKEN`.
 
 ### Códigos de salida
 
