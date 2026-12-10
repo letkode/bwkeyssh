@@ -208,8 +208,8 @@ Reglas de dependencia entre paquetes: `cli` puede usar todos; `vault` puede usar
 ### F3 — Agente, puente, setup y diagnóstico
 
 - [x] **T3.1 Descubrimiento del agente (`agent`).** Por plataforma: Windows → pipe `\\.\pipe\openssh-ssh-agent`; WSL → socket del puente; Linux/macOS → candidatos de socket de Bitwarden (verificarlos contra la documentación de Bitwarden y registrar las rutas confirmadas en la sección 12), más `SSH_AUTH_SOCK`. Función `Probe()` que conecta y lista llaves con `x/crypto/ssh/agent` y distingue: sin agente, agente sin llaves (Bitwarden bloqueado), agente con llaves.
-- [ ] **T3.2 `bwkeyssh relay` (solo Windows).** Conecta stdin/stdout con el pipe del agente (`go-winio`), copia en ambos sentidos y termina limpio al cerrarse cualquiera. Comando oculto en la ayuda.
-- [ ] **T3.3 `bwkeyssh bridge` (solo WSL).** Escucha en `~/.ssh/agent.sock` (socket `0600`, carpeta `0700`); por cada conexión lanza `bwkeyssh.exe relay` (ruta de Windows resuelta en el setup) y copia datos en ambos sentidos. Borra un socket viejo al arrancar. Termina limpio con SIGTERM.
+- [x] **T3.2 `bwkeyssh relay` (solo Windows).** Conecta stdin/stdout con el pipe del agente (`go-winio`), copia en ambos sentidos y termina limpio al cerrarse cualquiera. Comando oculto en la ayuda.
+- [x] **T3.3 `bwkeyssh bridge` (solo WSL).** Escucha en `~/.ssh/agent.sock` (socket `0600`, carpeta `0700`); por cada conexión lanza `bwkeyssh.exe relay` (ruta de Windows resuelta en el setup) y copia datos en ambos sentidos. Borra un socket viejo al arrancar. Termina limpio con SIGTERM.
   - Acepta: prueba de integración en WSL (manual o en un runner con WSL): `SSH_AUTH_SOCK=~/.ssh/agent.sock ssh-add -l` lista las llaves de Bitwarden.
 - [ ] **T3.4 `bwkeyssh setup`.** Idempotente. Pasos con su resultado (`OK`, `AVISO`, `ERROR`):
   1. Verificar `bw` instalado; si falta, decir cómo instalarlo (no instalarlo en silencio).
@@ -428,3 +428,4 @@ socket = "auto"
 - **F3 — decisiones y evidencia:**
   - **Sockets de Bitwarden escritorio** (https://bitwarden.com/help/ssh-agent/, consultado 2026-12-10): Linux `~/.bitwarden-ssh-agent.sock`, snap `~/snap/bitwarden/current/.bitwarden-ssh-agent.sock`, flatpak `~/.var/app/com.bitwarden.desktop/data/.bitwarden-ssh-agent.sock`, macOS `.dmg` `~/.bitwarden-ssh-agent.sock`, App Store `~/Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock`. La página no documenta el nombre del pipe de Windows ni una versión mínima de la app. Sin probar en un Linux o macOS de escritorio.
   - `agent.socket` distinto de `auto` es el único candidato. `Probe` limita cada intento a 15 s.
+  - **Puente validado en WSL real (2026-12-10):** `bwkeyssh bridge --socket ~/.ssh/agent-prueba.sock` + `bwkeyssh.exe` en `%LOCALAPPDATA%\bwkeyssh\bin`: `ssh-add -l` lista las 26 llaves, `ssh` firma y entra a un servidor real, socket `srw-------`. Probado en primer plano; falta como servicio systemd (la interoperabilidad de WSL desde un servicio se comprueba con T3.4).
