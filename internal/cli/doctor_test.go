@@ -97,6 +97,10 @@ func TestDoctorDetects(t *testing.T) {
 			writeFile(t, w.hostsConf(), "# gw - administrado por "+buildinfo.Name+" (2026-12-10)\nHost gw\n    HostName s.example.com\n    User u\n"+
 				"    IdentityAgent \\\\.\\pipe\\openssh-ssh-agent\n    PubkeyAuthentication unbound\n")
 		}, "agent-path", ui.ExitError, "host add gw s.example.com u --agent"},
+		{"agent host with unbound", func(w *world, _ *fakeSystem) {
+			writeFile(t, w.hostsConf(), "# gw - administrado por "+buildinfo.Name+" (2026-12-10)\nHost gw\n    HostName s.example.com\n    User u\n"+
+				"    IdentityAgent //./pipe/openssh-ssh-agent\n    PubkeyAuthentication unbound\n")
+		}, "agent-unbound", ui.ExitError, "host add gw s.example.com u --agent"},
 		{"old version left", func(w *world, _ *fakeSystem) {
 			writeFile(t, w.homeFile(".profile"), "# >>> bitwarden-ssh-agent-env >>>\n# <<< bitwarden-ssh-agent-env <<<\n")
 		}, "legacy", ui.ExitOK, "setup"},
