@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-10
+
+Corrige los hosts `--agent` en Windows y JetBrains Gateway. Si ya creaste alguno, vuelve a escribirlo (`doctor` lo indica).
+
 ### Corregido
 
 - `host add --agent` ya no escribe `PubkeyAuthentication unbound`: con esa línea JetBrains Gateway no conectaba (`Socket closed`; en el servidor, `Too many authentication failures`).
@@ -134,7 +138,8 @@ Primera versión de prueba: base del proyecto (fase F0). Sirve para validar la C
 - Binarios para Windows, Linux y macOS (amd64 y arm64) con `checksums.txt`.
 - Entorno de desarrollo con Docker Compose y CI en Ubuntu, Windows y macOS.
 
-[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/letkode/bwkeyssh/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/letkode/bwkeyssh/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/letkode/bwkeyssh/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/letkode/bwkeyssh/compare/v0.1.1...v0.2.0
