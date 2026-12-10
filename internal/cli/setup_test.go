@@ -443,3 +443,19 @@ func TestSetupLingerAlreadyOn(t *testing.T) {
 		t.Fatalf("exit %d, calls %q:\n%s", code, f.calls, w.out.String())
 	}
 }
+
+func TestSetupRestartsTheBridgeAfterAnUpdate(t *testing.T) {
+	w, f := setupWorld(t)
+	if code := w.run("setup"); code != ui.ExitOK {
+		t.Fatalf("exit %d:\n%s", code, w.out.String())
+	}
+	// The installed executable is from another version, as after an update.
+	writeFile(t, windowsBinary(w.plat.WinHome), `{"version":"0.0.1","commit":"old"}`)
+	f.calls = nil
+	if code := w.run("setup"); code != ui.ExitOK {
+		t.Fatalf("exit %d:\n%s", code, w.out.String())
+	}
+	if f.ran("systemctl --user restart "+unitName()) != 1 {
+		t.Fatalf("the bridge kept running the old program: %q", f.calls)
+	}
+}

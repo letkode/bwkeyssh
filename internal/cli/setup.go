@@ -39,6 +39,9 @@ type setupRun struct {
 	plat   platform.Platform
 	opts   setupOptions
 	errors int
+	// updated is set when a new executable was installed: the running
+	// bridge is then the old program.
+	updated bool
 }
 
 // ok, warn and fail print the result of a step; fail makes setup exit 1.

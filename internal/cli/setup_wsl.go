@@ -102,7 +102,7 @@ func (s *setupRun) installService(command []string) bridgeMode {
 		}
 	}
 	start := "start"
-	if changed {
+	if changed || s.updated {
 		start = "restart"
 	}
 	for _, args := range [][]string{{"daemon-reload"}, {"enable", unit}, {start, unit}} {
@@ -314,6 +314,7 @@ func (s *setupRun) installWindowsBinary(dest string) error {
 		return fmt.Errorf("no se pudo instalar %s: %w", dest, err)
 	}
 	_ = os.Remove(old)
+	s.updated = true
 	s.ok("ejecutable de Windows instalado: %s", dest)
 	return nil
 }
