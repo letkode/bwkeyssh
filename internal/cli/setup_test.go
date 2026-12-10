@@ -1,8 +1,15 @@
 package cli
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +22,7 @@ import (
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
 	"github.com/letkode/bwkeyssh/internal/platform"
 	"github.com/letkode/bwkeyssh/internal/ui"
+	"github.com/letkode/bwkeyssh/internal/update"
 )
 
 // fakeSystem stands for the programs setup runs. A fake Windows executable is
@@ -29,6 +37,8 @@ type fakeSystem struct {
 	legacyEnabled bool
 	psProfile     string
 	linger        bool
+	lingerDenied  bool
+	sudoRan       bool
 	bridgeActive  bool
 }
 
@@ -36,6 +46,18 @@ func (f *fakeSystem) run(_ context.Context, name string, args ...string) ([]byte
 	line := strings.Join(append([]string{filepath.Base(name)}, args...), " ")
 	f.calls = append(f.calls, line)
 	switch {
+	case filepath.Base(name) == "bw" && name != "bw":
+		// bw run by its full path, as just installed.
+		if args[0] == "status" {
+			return []byte(`{"status":"` + f.bwStatus + `"}`), nil
+		}
+		return []byte("2026.11.1\n"), nil
+	case name == "sudo":
+		f.sudoRan = true
+		return nil, nil
+	case name == "powershell.exe" && strings.Contains(line, "Start-Process"):
+		f.agentService = "START_TYPE : 4  DISABLED"
+		return nil, nil
 	case name == "bw" && f.bwMissing:
 		return nil, exec.ErrNotFound
 	case line == "bw --version":
@@ -54,7 +76,7 @@ func (f *fakeSystem) run(_ context.Context, name string, args ...string) ([]byte
 	case strings.HasPrefix(line, "loginctl show-user"):
 		return []byte(map[bool]string{true: "Linger=yes\n", false: "Linger=no\n"}[f.linger]), nil
 	case line == "loginctl enable-linger":
-		if f.linger {
+		if f.linger || f.lingerDenied {
 			return nil, errors.New("access denied")
 		}
 		return nil, nil
@@ -151,6 +173,7 @@ func TestSetupUnderWSL(t *testing.T) {
 	mark := "# >>> " + buildinfo.Name + " >>>\n"
 	wantRC := "alias l='ls'\n\n" + mark +
 		"export SSH_AUTH_SOCK=\"$HOME/.ssh/agent.sock\"\n" +
+		localBinPath + "\n" +
 		nodeOptionsExport + "\n" +
 		"sshb() { " + buildinfo.Name + " connect \"$@\"; }\n" +
 		"# <<< " + buildinfo.Name + " <<<\n"
@@ -461,5 +484,90 @@ func TestSetupRestartsTheBridgeAfterAnUpdate(t *testing.T) {
 	}
 	if f.ran("systemctl --user restart "+unitName()) != 1 {
 		t.Fatalf("the bridge kept running the old program: %q", f.calls)
+	}
+}
+
+// bwServer publishes a Bitwarden CLI release for the system of the test.
+func bwServer(t *testing.T, w *world) {
+	t.Helper()
+	var buf bytes.Buffer
+	z := zip.NewWriter(&buf)
+	f, err := z.Create("bw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = f.Write([]byte("bw program"))
+	_ = z.Close()
+	arch := ""
+	if runtime.GOARCH == "arm64" {
+		arch = "-arm64"
+	}
+	var s *httptest.Server
+	s = httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/zip" {
+			_, _ = rw.Write(buf.Bytes())
+			return
+		}
+		_ = json.NewEncoder(rw).Encode([]map[string]any{{"tag_name": "cli-v2026.11.1", "assets": []map[string]string{{
+			"name": "bw-bit-linux" + arch + "-2026.11.1.zip", "url": s.URL + "/zip",
+			"digest": fmt.Sprintf("sha256:%x", sha256.Sum256(buf.Bytes())),
+		}}}})
+	}))
+	t.Cleanup(s.Close)
+	w.bwReleases = func() update.Client { return update.Client{Repo: "o/r", API: s.URL} }
+}
+
+func TestSetupInstallsBWOnlyWithConsent(t *testing.T) {
+	tests := []struct {
+		name      string
+		args      []string
+		answer    *bool // nil = no terminal
+		installed bool
+	}{
+		{"no terminal", []string{"setup"}, nil, false},
+		{"--yes is not consent", []string{"--yes", "setup"}, nil, false},
+		{"answered no", []string{"setup"}, new(bool), false},
+		{"answered yes", []string{"setup"}, func() *bool { v := true; return &v }(), true},
+		{"flag", []string{"setup", "--install-missing"}, nil, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w, f := setupWorld(t)
+			f.bwMissing = true
+			bwServer(t, w)
+			if tt.answer != nil {
+				w.prompt.interactive, w.prompt.confirm = true, *tt.answer
+			}
+			code := w.run(tt.args...)
+			dest := w.homeFile(".local/bin/bw")
+			if exists(dest) != tt.installed {
+				t.Fatalf("installed = %v, want %v:\n%s", exists(dest), tt.installed, w.out.String())
+			}
+			if want := map[bool]int{true: ui.ExitOK, false: ui.ExitError}[tt.installed]; code != want {
+				t.Fatalf("exit %d, want %d:\n%s", code, want, w.out.String())
+			}
+		})
+	}
+}
+
+func TestSetupOffersLingerThroughSudo(t *testing.T) {
+	w, f := setupWorld(t)
+	f.lingerDenied = true
+	w.env["USER"] = "ana"
+	if code := w.run("setup"); code != ui.ExitOK || f.sudoRan || !strings.Contains(w.out.String(), "sudo loginctl enable-linger ana") {
+		t.Fatalf("without consent: exit %d, sudo %v:\n%s", code, f.sudoRan, w.out.String())
+	}
+	w.prompt.interactive, w.prompt.confirm = true, true
+	if code := w.run("setup"); code != ui.ExitOK || !f.sudoRan || f.ran("sudo loginctl enable-linger ana") != 1 {
+		t.Fatalf("with consent: exit %d, calls %q:\n%s", code, f.calls, w.out.String())
+	}
+}
+
+func TestSetupOffersToDisableTheWindowsAgentService(t *testing.T) {
+	w, f := setupWorld(t)
+	f.agentService = "START_TYPE : 2  AUTO_START"
+	w.prompt.interactive, w.prompt.confirm = true, true
+	if code := w.run("setup"); code != ui.ExitOK || !strings.Contains(w.out.String(), "deshabilitado") || !exists(w.unitPath()) {
+		t.Fatalf("exit %d:\n%s", code, w.out.String())
 	}
 }

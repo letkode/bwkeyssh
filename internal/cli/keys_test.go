@@ -93,6 +93,7 @@ type world struct {
 	executable string
 	probe      func(ctx context.Context, addresses []string) agent.Result
 	releases   func() (update.Client, error)
+	bwReleases func() update.Client
 	out        bytes.Buffer
 	errOut     bytes.Buffer
 }
@@ -128,6 +129,10 @@ func (w *world) run(args ...string) int {
 	a.command, a.probe = w.command, w.probe
 	// Never the real release server.
 	a.releases = w.releases
+	a.bwReleases = w.bwReleases
+	if a.bwReleases == nil {
+		a.bwReleases = func() update.Client { return update.Client{API: "http://127.0.0.1:1"} }
+	}
 	if a.releases == nil {
 		a.releases = func() (update.Client, error) { return update.Client{}, update.ErrNoPublicKey }
 	}

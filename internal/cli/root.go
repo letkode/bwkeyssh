@@ -55,6 +55,8 @@ type app struct {
 	sleep      func(time.Duration)
 	// releases reads the published versions.
 	releases func() (update.Client, error)
+	// bwReleases reads the releases of the Bitwarden CLI.
+	bwReleases func() update.Client
 }
 
 // Execute runs the command line and returns the process exit code.

@@ -55,7 +55,7 @@ curl.exe -fL -o "$dir\bwkeyssh.exe" https://github.com/letkode/bwkeyssh/releases
 bwkeyssh setup
 ```
 
-Antes de `setup`: la app de Bitwarden abierta, con el agente SSH activado, y `bw login` hecho. En Windows y WSL, el servicio `ssh-agent` de Windows debe estar deshabilitado (`setup` te muestra el comando).
+Antes de `setup`: la app de Bitwarden abierta y con el agente SSH activado. Si falta `bw`, `setup` ofrece instalarlo; después ejecuta `bw login`. En Windows y WSL, el servicio `ssh-agent` de Windows debe estar deshabilitado (`setup` te muestra el comando).
 
 Después se actualiza con `bwkeyssh update`.
 
@@ -298,9 +298,9 @@ Sin `-i`, si el destino es un host creado con `host add` (también como `usuario
 
 ### Preparar el equipo (`setup`)
 
-`setup` se puede repetir: solo cambia lo que falta y deja un respaldo `.bak-<fecha>` de cada archivo que toca. Cada paso dice `OK`, `AVISO` o `ERROR`.
+Lo que falte (`bw`, `linger`, deshabilitar el servicio `ssh-agent` de Windows) lo **ofrece y solo lo hace si respondes que sí**; sin terminal, solo con `--install-missing` (`--yes` no basta). Iniciar sesión (`bw login`) lo haces tú. `setup` se puede repetir: solo cambia lo que falta y deja un respaldo `.bak-<fecha>` de cada archivo que toca. Cada paso dice `OK`, `AVISO` o `ERROR`.
 
-1. Comprueba `bw` (no lo instala).
+1. Comprueba `bw`; si falta, pregunta si quiere que lo descargue de Bitwarden (a `~/.local/bin`, verificando el SHA-256 publicado).
 2. En Windows y WSL exige que el servicio `ssh-agent` de Windows esté deshabilitado; si no, muestra el comando de PowerShell y no instala nada del agente.
 3. En WSL copia `bwkeyssh.exe` a `%LOCALAPPDATA%\bwkeyssh\bin\` e instala el servicio de usuario `bwkeyssh-agent-bridge`. El ejecutable de Windows debe ser de la misma versión: déjalo junto a `bwkeyssh` o indícalo con `--windows-exe`. Sin systemd, el puente se arranca desde el perfil del shell.
 4. Agrega al perfil un bloque marcado con `SSH_AUTH_SOCK`, `NODE_OPTIONS` y la función `sshb` (en Windows, en el perfil de PowerShell).
