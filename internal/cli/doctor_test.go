@@ -93,6 +93,10 @@ func TestDoctorDetects(t *testing.T) {
 		{"no default .pub", func(w *world, _ *fakeSystem) { _ = os.Remove(w.homeFile(".ssh/id_ed25519.pub")) }, "default-pub", ui.ExitOK, "keys pub id_ed25519"},
 		{"host without its .pub", func(w *world, _ *fakeSystem) { writeFile(t, w.hostsConf(), hostsConf) }, "host-pub", ui.ExitError, "keys pub gone"},
 		{"host without PubkeyAuthentication", func(w *world, _ *fakeSystem) { writeFile(t, w.hostsConf(), hostsConf) }, "pubkey-unbound", ui.ExitError, "host add x"},
+		{"agent path with backslashes", func(w *world, _ *fakeSystem) {
+			writeFile(t, w.hostsConf(), "# gw - administrado por "+buildinfo.Name+" (2026-12-10)\nHost gw\n    HostName s.example.com\n    User u\n"+
+				"    IdentityAgent \\\\.\\pipe\\openssh-ssh-agent\n    PubkeyAuthentication unbound\n")
+		}, "agent-path", ui.ExitError, "host add gw s.example.com u --agent"},
 		{"old version left", func(w *world, _ *fakeSystem) {
 			writeFile(t, w.homeFile(".profile"), "# >>> bitwarden-ssh-agent-env >>>\n# <<< bitwarden-ssh-agent-env <<<\n")
 		}, "legacy", ui.ExitOK, "setup"},

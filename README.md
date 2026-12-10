@@ -276,7 +276,7 @@ bwkeyssh host add mi-servidor-gw servidor.ejemplo.com deploy --agent
 | `--key <nombre>` | `IdentityFile ~/.ssh/<nombre>.pub` + `IdentitiesOnly yes` |
 | (nada) | igual, con `keys.default_key`. Da acceso a todos los servidores que la acepten: el comando avisa y sugiere `--new-key` |
 | `--new-key` | crea la llave con el nombre del alias en Bitwarden, escribe su `.pub` y la usa. Si se repite, reutiliza la que ya existe |
-| `--agent` | sin `IdentityFile`; en Windows añade `IdentityAgent \\.\pipe\openssh-ssh-agent` |
+| `--agent` | sin `IdentityFile`; en Windows añade `IdentityAgent //./pipe/openssh-ssh-agent` (con barras normales: con `\` el `ssh` de Windows no encuentra el agente) |
 
 Con `ssh.pubkey_unbound = true` (valor por defecto) se añade `PubkeyAuthentication unbound`. Lo que falte (alias, servidor, usuario, puerto) se pregunta en la terminal; sin terminal o con `--no-input`, el alias y el servidor son obligatorios.
 

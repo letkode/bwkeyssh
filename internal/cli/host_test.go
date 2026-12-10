@@ -218,7 +218,7 @@ func TestHostAddAgentOnWindows(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, w.errOut.String())
 	}
 	got := w.readFile(w.hostsConf())
-	if !strings.Contains(got, "    IdentityAgent \\\\.\\pipe\\openssh-ssh-agent\r\n") || strings.Contains(got, "IdentityFile") || strings.Contains(got, "IdentitiesOnly") {
+	if !strings.Contains(got, "    IdentityAgent //./pipe/openssh-ssh-agent\r\n") || strings.Contains(got, "IdentityFile") || strings.Contains(got, "IdentitiesOnly") {
 		t.Fatalf("agent block:\n%q", got)
 	}
 	if !strings.Contains(got, "PubkeyAuthentication unbound\r\n") || strings.Count(got, "\n") != strings.Count(got, "\r\n") {
