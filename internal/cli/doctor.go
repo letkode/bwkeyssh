@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -306,9 +307,26 @@ func (d *doctorRun) checkHosts(t sshTarget, agentKeys int) {
 			d.problem(findingWarn, "host-agent", fmt.Sprintf("el host %s no fija una llave y el agente tiene %d", who, agentKeys),
 				"el servidor puede responder Too many authentication failures", buildinfo.Name+" host add "+h.Alias+" --key <llave>, salvo que el cliente lo exija así")
 		}
+		if h.Managed && strings.HasPrefix(h.IdentityAgent, `\`) {
+			d.problem(findingError, "agent-path", "el host "+who+" tiene la ruta del agente con \\ y ssh de Windows no la entiende",
+				"ssh no llega al agente: Permission denied (publickey)", rewriteAgentHost(h)+" (reescribe el host)")
+		}
 		if h.Managed && d.cfg.SSH.PubkeyUnbound && !h.PubkeyUnbound {
 			d.problem(findingWarn, "pubkey-unbound", "el host "+who+" no tiene PubkeyAuthentication unbound",
 				"el agente puede responder agent refused operation", buildinfo.Name+" host add "+h.Alias+" (reescribe el host)")
 		}
 	}
+}
+
+// rewriteAgentHost is the command that writes an agent host again, with the
+// values it already has.
+func rewriteAgentHost(h sshconfig.Host) string {
+	args := []string{buildinfo.Name, "host", "add", h.Alias, h.HostName}
+	if h.User != "" {
+		args = append(args, h.User)
+	}
+	if h.User != "" && h.Port != 0 {
+		args = append(args, strconv.Itoa(h.Port))
+	}
+	return strings.Join(append(args, "--agent"), " ")
 }

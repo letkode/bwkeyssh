@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Corregido
+
+- `host add --agent` escribe la ruta del agente de Windows como `//./pipe/openssh-ssh-agent`. Con `\\.\pipe\…`, el `ssh` de Windows no encontraba el agente (`Permission denied (publickey)`). **Los hosts `--agent` ya creados deben volver a escribirse**; `doctor` los detecta.
+
 ## [0.3.1] - 2026-12-10
 
 Instalación guiada.

@@ -20,9 +20,10 @@ import (
 	"github.com/letkode/bwkeyssh/internal/vault"
 )
 
-// windowsAgentPipe is where the OpenSSH agent of Windows (or Bitwarden,
-// with the Windows service disabled) listens.
-const windowsAgentPipe = `\\.\pipe\openssh-ssh-agent`
+// windowsAgentPipe is the agent pipe as written in ssh_config. It takes
+// forward slashes: ssh reads "\\" in a config value as a single backslash,
+// which turns \\.\pipe\... into a path that does not exist.
+const windowsAgentPipe = "//./pipe/openssh-ssh-agent"
 
 type hostAddOptions struct {
 	key    string
