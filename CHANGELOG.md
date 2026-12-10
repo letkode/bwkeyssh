@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Corregido
+
+- Las llaves OpenSSH que escribe la herramienta (`keys import`, `host add --new-key`, `keys export -f openssh`) usan líneas de 70 columnas, como `ssh-keygen`. Con las 64 de Go, el agente SSH de Bitwarden de escritorio no las cargaba. **Las llaves creadas en Bitwarden con la 0.1.x quedan afectadas:** bórralas y vuelve a importarlas.
+
 ### Agregado
 
 - `host add [alias] [host] [usuario] [puerto]` con `--key`, `--new-key`, `--agent` y `--target`: escribe el bloque en `~/.ssh/bwkeyssh/hosts.conf` y deja el `Include` marcado al inicio de `~/.ssh/config` (en WSL, también el de Windows). `--new-key` crea una llave Ed25519 en Bitwarden y se puede repetir.

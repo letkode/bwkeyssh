@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/rsa"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -23,6 +24,30 @@ func PEMFormatFor(key crypto.Signer) Format {
 	default:
 		return PKCS8
 	}
+}
+
+// opensshLineWidth is the base64 width ssh-keygen writes. Go's encoding/pem
+// uses 64, and keys stored that way were not loaded by the Bitwarden desktop
+// SSH agent.
+const opensshLineWidth = 70
+
+// encodeOpenSSH armours an OpenSSH private key block (it has no headers) the
+// way ssh-keygen does.
+func encodeOpenSSH(block *pem.Block) []byte {
+	body := make([]byte, base64.StdEncoding.EncodedLen(len(block.Bytes)))
+	defer clear(body)
+	base64.StdEncoding.Encode(body, block.Bytes)
+
+	begin, end := "-----BEGIN "+block.Type+"-----\n", "-----END "+block.Type+"-----\n"
+	// Sized up front so growing never leaves copies of the key behind.
+	out := make([]byte, 0, len(begin)+len(body)+len(body)/opensshLineWidth+1+len(end))
+	out = append(out, begin...)
+	for rest := body; len(rest) > 0; {
+		n := min(opensshLineWidth, len(rest))
+		out = append(append(out, rest[:n]...), '\n')
+		rest = rest[n:]
+	}
+	return append(out, end...)
 }
 
 // Marshal serialises a private key. Use PEM to get the flavour chosen by
@@ -58,7 +83,7 @@ func Marshal(key crypto.Signer, format Format, opts Options) ([]byte, error) {
 			return nil, fmt.Errorf("marshal openssh key: %w", err)
 		}
 		defer clear(block.Bytes)
-		return pem.EncodeToMemory(block), nil
+		return encodeOpenSSH(block), nil
 
 	case PEMPKCS1:
 		k, ok := key.(*rsa.PrivateKey)

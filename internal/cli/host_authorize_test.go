@@ -68,7 +68,7 @@ func TestHostAuthorize(t *testing.T) {
 	if strings.Contains(c.stdin, "PRIVATE") {
 		t.Fatal("a private key reached the script")
 	}
-	if !strings.Contains(w.out.String(), "AUTORIZADA") || !strings.Contains(w.out.String(), "connect srv") {
+	if !strings.Contains(w.out.String(), "AUTORIZADA") || !strings.Contains(w.out.String(), "ssh srv") {
 		t.Fatalf("output:\n%s", w.out.String())
 	}
 }

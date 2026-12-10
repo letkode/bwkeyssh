@@ -132,7 +132,8 @@ func (a *app) runHostAuthorize(ctx context.Context, cfg config.Config, alias, wi
 	default:
 		return &ui.UserError{Msg: "el servidor no confirmó el cambio", Hint: "autoriza a mano: " + manual, Code: ui.ExitError}
 	}
-	_, _ = fmt.Fprintf(a.stdout, "Pruébalo con: %s connect %s\n", buildinfo.Name, alias)
+	// Plain ssh offers the host's own key; connect would add the default one.
+	_, _ = fmt.Fprintf(a.stdout, "Pruébalo con: ssh %s\n", alias)
 	return nil
 }
 

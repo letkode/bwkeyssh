@@ -420,3 +420,32 @@ func TestOpenSSHPublicKeyNeedsNoPassphrase(t *testing.T) {
 		t.Fatal("garbage must fail")
 	}
 }
+
+// TestMarshalOpenSSHLineWidth pins the 70 columns of ssh-keygen: the
+// Bitwarden desktop agent did not load keys wrapped at 64.
+func TestMarshalOpenSSHLineWidth(t *testing.T) {
+	for _, alg := range algorithms {
+		key, _, err := Parse(readFixture(t, alg.file), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, pass := range map[string][]byte{"plain": nil, "encrypted": []byte("secret")} {
+			t.Run(alg.name+"/"+name, func(t *testing.T) {
+				data, err := Marshal(key, OpenSSH, Options{Comment: "width", Passphrase: pass})
+				if err != nil {
+					t.Fatal(err)
+				}
+				lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+				if lines[0] != "-----BEGIN OPENSSH PRIVATE KEY-----" || lines[len(lines)-1] != "-----END OPENSSH PRIVATE KEY-----" {
+					t.Fatalf("armour = %q ... %q", lines[0], lines[len(lines)-1])
+				}
+				body := lines[1 : len(lines)-1]
+				for i, l := range body {
+					if last := i == len(body)-1; (!last && len(l) != 70) || len(l) > 70 || l == "" {
+						t.Fatalf("line %d of %d has %d columns", i+1, len(body), len(l))
+					}
+				}
+			})
+		}
+	}
+}
