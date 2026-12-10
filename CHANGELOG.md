@@ -6,9 +6,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
-### Corregido
+## [0.2.0] - 2026-12-10
 
-- Las llaves OpenSSH que escribe la herramienta (`keys import`, `host add --new-key`, `keys export -f openssh`) usan líneas de 70 columnas, como `ssh-keygen`. Con las 64 de Go, el agente SSH de Bitwarden de escritorio no las cargaba. **Las llaves creadas en Bitwarden con la 0.1.x quedan afectadas:** bórralas y vuelve a importarlas.
+Fase F2: configuración SSH y conexión. Validada en WSL y en el OpenSSH de Windows contra un servidor real (ver `PLAN.md`, sección 12).
 
 ### Agregado
 
@@ -17,6 +17,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - `connect [-i llave] destino [opciones de ssh...]`: ejecuta `ssh -i ~/.ssh/<llave>.pub -o IdentitiesOnly=yes` con el resto de argumentos tal cual; devuelve el código de salida de `ssh`.
 - `host authorize <alias> [--with <llave>]`: agrega la llave del host a `~/.ssh/authorized_keys` del servidor, sin duplicar y con permisos correctos; si falla, imprime el `ssh-copy-id` exacto.
 - Paquete interno `sshconfig` (base de `host`): edita `~/.ssh/bwkeyssh/hosts.conf` y mantiene un `Include` marcado al inicio de `~/.ssh/config`. Conserva comentarios, bloques ajenos, CRLF/BOM y enlaces simbólicos; respalda antes de escribir; es idempotente.
+
+### Corregido
+
+- Las llaves OpenSSH que escribe la herramienta (`keys import`, `host add --new-key`, `keys export -f openssh`) usan líneas de 70 columnas, como `ssh-keygen`. Con las 64 de Go, el agente SSH de Bitwarden de escritorio no las cargaba. **Las llaves creadas en Bitwarden con la 0.1.x quedan afectadas:** bórralas y vuelve a importarlas.
 
 ## [0.1.1] - 2026-12-09
 
@@ -93,7 +97,8 @@ Primera versión de prueba: base del proyecto (fase F0). Sirve para validar la C
 - Binarios para Windows, Linux y macOS (amd64 y arm64) con `checksums.txt`.
 - Entorno de desarrollo con Docker Compose y CI en Ubuntu, Windows y macOS.
 
-[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/letkode/bwkeyssh/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/letkode/bwkeyssh/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/letkode/bwkeyssh/compare/v0.0.2...v0.1.0
 [0.0.2]: https://github.com/letkode/bwkeyssh/compare/v0.0.1...v0.0.2
