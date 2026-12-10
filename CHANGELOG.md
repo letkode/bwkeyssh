@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-10
+
+Instalación guiada.
+
 ### Agregado
 
 - `setup` ofrece instalar lo que falte y solo actúa con tu confirmación (o `--install-missing`): el CLI `bw` desde los releases de Bitwarden con su SHA-256 verificado, `linger` con `sudo` y deshabilitar el servicio `ssh-agent` de Windows (con el permiso de administrador de Windows).
@@ -125,7 +129,8 @@ Primera versión de prueba: base del proyecto (fase F0). Sirve para validar la C
 - Binarios para Windows, Linux y macOS (amd64 y arm64) con `checksums.txt`.
 - Entorno de desarrollo con Docker Compose y CI en Ubuntu, Windows y macOS.
 
-[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/letkode/bwkeyssh/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/letkode/bwkeyssh/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/letkode/bwkeyssh/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/letkode/bwkeyssh/compare/v0.1.0...v0.1.1
