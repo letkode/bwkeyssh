@@ -132,7 +132,7 @@ Reglas de dependencia entre paquetes: `cli` puede usar todos; `vault` puede usar
 - **`platform` con interfaz:** las pruebas de `setup`, `doctor` y `agent` usan una plataforma falsa.
 - **Agente:** pruebas con `agent.NewKeyring()` de `x/crypto/ssh/agent` sirviendo en un socket temporal.
 - **Compatibilidad real:** pruebas marcadas que, si están instalados, validan con `ssh-keygen` (OpenSSH y PEM) y `puttygen` (PPK) que lo exportado se puede leer y da la misma huella.
-- **CI:** matriz `ubuntu-latest`, `windows-latest`, `macos-latest`. En Windows corren las pruebas de named pipes.
+- **CI:** matriz `ubuntu-latest` y `windows-latest`; en Ubuntu además `go vet` para `GOOS=darwin` (compila el código y las pruebas, no las ejecuta). En Windows corren las pruebas de named pipes. macOS se quitó de la matriz por decisión del usuario (2026-12-10): GitHub a menudo no asignaba runner.
 
 ---
 
@@ -357,7 +357,7 @@ socket = "auto"
 
 - Código con pruebas que cubren los criterios de aceptación de la tarea.
 - `go test ./...`, `go vet ./...`, `golangci-lint run` y `govulncheck ./...` sin errores.
-- CI en verde en los tres sistemas.
+- CI en verde (Linux y Windows; macOS solo se comprueba que compile).
 - Ayuda del comando (`-h`) en español, con al menos un ejemplo.
 - Casilla de la tarea marcada en este archivo.
 - `README.md` actualizado si la tarea cambia cómo se instala, configura o usa la herramienta, y entrada en `CHANGELOG.md` (sección `[Unreleased]`).
