@@ -102,7 +102,7 @@ func newRootCmd(a *app) *cobra.Command {
 	pf.BoolVarP(&a.opts.Yes, "yes", "y", false, "asume \"sí\" en confirmaciones no destructivas")
 
 	localize(root)
-	root.AddCommand(newVersionCmd(a), newConfigCmd(a), newKeysCmd(a), newHostCmd(a), newConnectCmd(a), newLockCmd(a))
+	root.AddCommand(newVersionCmd(a), newConfigCmd(a), newKeysCmd(a), newHostCmd(a), newConnectCmd(a), newBridgeCmd(a), newRelayCmd(a), newLockCmd(a))
 	return root
 }
 

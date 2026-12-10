@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Agregado
 
+- `bridge` (WSL) y `relay` (Windows, oculto): llevan el agente SSH de Bitwarden de Windows a `~/.ssh/agent.sock` sin `socat` ni `npiperelay`.
 - Paquete interno `agent`: encuentra el agente SSH de cada plataforma y distingue sin agente, agente sin llaves (Bitwarden bloqueado) y agente con llaves.
 
 ### Cambiado

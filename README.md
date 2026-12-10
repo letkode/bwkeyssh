@@ -193,6 +193,7 @@ export.format           = "pem"         variable BWKEYSSH_EXPORT_FORMAT
 | `bwkeyssh host rm <alias>` | Quita un host; la llave y su `.pub` no se tocan. |
 | `bwkeyssh host authorize <alias> [--with <llave>]` | Agrega la llave del host a `authorized_keys` del servidor (como `ssh-copy-id`). |
 | `bwkeyssh connect [-i llave] destino [opciones de ssh...]` | Conecta por `ssh` ofreciendo solo esa llave del agente. |
+| `bwkeyssh bridge` | Solo WSL: pone el agente de Bitwarden de Windows en `~/.ssh/agent.sock`. |
 | `bwkeyssh lock` | Bloquea Bitwarden y borra la sesión guardada. |
 
 Agente (`setup`, `doctor`, `bridge`) y el resto llegan en la fase F3 (ver [`PLAN.md`](PLAN.md)).
