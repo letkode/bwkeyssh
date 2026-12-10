@@ -9,6 +9,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ### Agregado
 
 - `setup`: prepara el equipo de forma repetible (puente como servicio de usuario en WSL, perfil del shell, `Include`, comprobaciones de `bw` y del agente) y reemplaza, con confirmación, la versión anterior en shell script.
+- `doctor [--json]`: diagnóstico sin cambios, con causa y arreglo de cada problema.
 - `bridge` (WSL) y `relay` (Windows, oculto): llevan el agente SSH de Bitwarden de Windows a `~/.ssh/agent.sock` sin `socat` ni `npiperelay`.
 - Paquete interno `agent`: encuentra el agente SSH de cada plataforma y distingue sin agente, agente sin llaves (Bitwarden bloqueado) y agente con llaves.
 

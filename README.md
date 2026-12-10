@@ -194,6 +194,7 @@ export.format           = "pem"         variable BWKEYSSH_EXPORT_FORMAT
 | `bwkeyssh host authorize <alias> [--with <llave>]` | Agrega la llave del host a `authorized_keys` del servidor (como `ssh-copy-id`). |
 | `bwkeyssh connect [-i llave] destino [opciones de ssh...]` | Conecta por `ssh` ofreciendo solo esa llave del agente. |
 | `bwkeyssh setup [--replace-legacy] [--windows-exe ruta]` | Deja el equipo listo: puente en WSL, perfil del shell, `Include` y comprobaciones. |
+| `bwkeyssh doctor [--json]` | Revisa la instalación sin cambiar nada y explica cómo arreglar cada problema. |
 | `bwkeyssh bridge` | Solo WSL: pone el agente de Bitwarden de Windows en `~/.ssh/agent.sock`. |
 | `bwkeyssh lock` | Bloquea Bitwarden y borra la sesión guardada. |
 
@@ -298,6 +299,10 @@ Sin `-i`, si el destino es un host creado con `host add` (también como `usuario
 5. Asegura el `Include` de la configuración SSH, comprueba cuántas llaves ofrece el agente y si `bw` tiene sesión.
 
 Si encuentra la versión anterior en shell script (servicio `bitwarden-ssh-agent` y sus bloques), usa el mismo socket: pregunta antes de deshabilitar el servicio y quitar los bloques (sin terminal, `--replace-legacy`). No borra sus archivos; para volver atrás restaura los respaldos y ejecuta `systemctl --user enable --now bitwarden-ssh-agent`.
+
+### Diagnosticar (`doctor`)
+
+`bwkeyssh doctor` no cambia nada. Revisa `bw` y su sesión, el servicio `ssh-agent` de Windows, el ejecutable de Windows y el puente (WSL), el agente y sus llaves, `SSH_AUTH_SOCK`, el perfil, el `Include`, el `.pub` de la llave por defecto y los de cada host, y `PubkeyAuthentication unbound`. Cada problema muestra causa y arreglo; sale con `4` si no hay agente y con `1` ante otro error. `bwkeyssh doctor --help` lista además los síntomas que solo se ven al conectar.
 
 ### Códigos de salida
 

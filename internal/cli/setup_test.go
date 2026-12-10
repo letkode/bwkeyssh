@@ -28,6 +28,7 @@ type fakeSystem struct {
 	legacyEnabled bool
 	psProfile     string
 	linger        bool
+	bridgeActive  bool
 }
 
 func (f *fakeSystem) run(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -55,6 +56,8 @@ func (f *fakeSystem) run(_ context.Context, name string, args ...string) ([]byte
 		return nil, nil
 	case line == "systemctl --user is-system-running":
 		return []byte(f.systemd + "\n"), nil
+	case line == "systemctl --user is-active "+unitName():
+		return []byte(map[bool]string{true: "active", false: "inactive"}[f.bridgeActive]), nil
 	case strings.HasPrefix(line, "systemctl --user is-enabled"):
 		return []byte(map[bool]string{true: "enabled", false: "disabled"}[f.legacyEnabled]), nil
 	case strings.HasPrefix(line, "systemctl --user is-active"):
