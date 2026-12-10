@@ -311,7 +311,11 @@ func (d *doctorRun) checkHosts(t sshTarget, agentKeys int) {
 			d.problem(findingError, "agent-path", "el host "+who+" tiene la ruta del agente con \\ y ssh de Windows no la entiende",
 				"ssh no llega al agente: Permission denied (publickey)", rewriteAgentHost(h)+" (reescribe el host)")
 		}
-		if h.Managed && d.cfg.SSH.PubkeyUnbound && !h.PubkeyUnbound {
+		if h.Managed && h.IdentityFile == "" && h.PubkeyUnbound {
+			d.problem(findingError, "agent-unbound", "el host "+who+" es de agente y tiene PubkeyAuthentication unbound",
+				"JetBrains Gateway falla con Too many authentication failures (Socket closed)", rewriteAgentHost(h)+" (reescribe el host)")
+		}
+		if h.Managed && h.IdentityFile != "" && d.cfg.SSH.PubkeyUnbound && !h.PubkeyUnbound {
 			d.problem(findingWarn, "pubkey-unbound", "el host "+who+" no tiene PubkeyAuthentication unbound",
 				"el agente puede responder agent refused operation", buildinfo.Name+" host add "+h.Alias+" (reescribe el host)")
 		}

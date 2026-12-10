@@ -221,8 +221,8 @@ func TestHostAddAgentOnWindows(t *testing.T) {
 	if !strings.Contains(got, "    IdentityAgent //./pipe/openssh-ssh-agent\r\n") || strings.Contains(got, "IdentityFile") || strings.Contains(got, "IdentitiesOnly") {
 		t.Fatalf("agent block:\n%q", got)
 	}
-	if !strings.Contains(got, "PubkeyAuthentication unbound\r\n") || strings.Count(got, "\n") != strings.Count(got, "\r\n") {
-		t.Fatalf("a Windows file must be CRLF with PubkeyAuthentication unbound:\n%q", got)
+	if strings.Contains(got, "PubkeyAuthentication") || strings.Count(got, "\n") != strings.Count(got, "\r\n") {
+		t.Fatalf("a Windows file must be CRLF, and an agent host has no PubkeyAuthentication:\n%q", got)
 	}
 	if strings.Contains(w.out.String(), "authorize") {
 		t.Fatal("agent mode has no key to authorize")

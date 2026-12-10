@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Corregido
 
+- `host add --agent` ya no escribe `PubkeyAuthentication unbound`: con esa línea JetBrains Gateway no conectaba (`Socket closed`; en el servidor, `Too many authentication failures`).
 - `host add --agent` escribe la ruta del agente de Windows como `//./pipe/openssh-ssh-agent`. Con `\\.\pipe\…`, el `ssh` de Windows no encontraba el agente (`Permission denied (publickey)`). **Los hosts `--agent` ya creados deben volver a escribirse**; `doctor` los detecta.
 
 ## [0.3.1] - 2026-12-10

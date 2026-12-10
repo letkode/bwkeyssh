@@ -278,7 +278,7 @@ bwkeyssh host add mi-servidor-gw servidor.ejemplo.com deploy --agent
 | `--new-key` | crea la llave con el nombre del alias en Bitwarden, escribe su `.pub` y la usa. Si se repite, reutiliza la que ya existe |
 | `--agent` | sin `IdentityFile`; en Windows añade `IdentityAgent //./pipe/openssh-ssh-agent` (con barras normales: con `\` el `ssh` de Windows no encuentra el agente) |
 
-Con `ssh.pubkey_unbound = true` (valor por defecto) se añade `PubkeyAuthentication unbound`. Lo que falte (alias, servidor, usuario, puerto) se pregunta en la terminal; sin terminal o con `--no-input`, el alias y el servidor son obligatorios.
+Con `ssh.pubkey_unbound = true` (valor por defecto) se añade `PubkeyAuthentication unbound`, salvo en los hosts `--agent`: JetBrains Gateway falla con esa línea. Lo que falte (alias, servidor, usuario, puerto) se pregunta en la terminal; sin terminal o con `--no-input`, el alias y el servidor son obligatorios.
 
 **En WSL** el `ssh` de WSL lee la configuración de WSL y los clientes de Windows la de Windows, así que `--target` elige dónde escribir: `both` (por defecto con llave), `windows` (por defecto con `--agent`) o `local`. Al terminar, el comando muestra cómo autorizar la llave en el servidor.
 

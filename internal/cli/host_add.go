@@ -171,7 +171,9 @@ func (a *app) runHostAdd(ctx context.Context, cfg config.Config, args []string, 
 		return err
 	}
 
-	host := sshconfig.Host{Alias: h.alias, HostName: h.hostName, User: h.user, Port: h.port, PubkeyUnbound: cfg.SSH.PubkeyUnbound}
+	// Agent hosts are for clients such as JetBrains Gateway, which fails with
+	// "Too many authentication failures" when PubkeyAuthentication is unbound.
+	host := sshconfig.Host{Alias: h.alias, HostName: h.hostName, User: h.user, Port: h.port, PubkeyUnbound: cfg.SSH.PubkeyUnbound && !opts.agent}
 	keyName := ""
 	switch {
 	case opts.agent:
