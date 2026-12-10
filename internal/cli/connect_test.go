@@ -175,3 +175,33 @@ func TestConnectRunsTheRealSSH(t *testing.T) {
 		t.Fatalf("ssh saw:\n%s\nwant:\n%s", w.out.String(), want)
 	}
 }
+
+func TestConnectUsesTheKeyOfAManagedHost(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		key  string
+	}{
+		{"alias", []string{"prod"}, "produccion"},
+		{"user@alias", []string{"root@prod"}, "produccion"},
+		{"options with values before it", []string{"-p", "2222", "-vL", "80:localhost:80", "-p22", "prod"}, "produccion"},
+		{"after --", []string{"--", "prod"}, "produccion"},
+		{"-i still wins", []string{"-i", "otra", "prod"}, "otra"},
+		{"an option value is not the destination", []string{"-l", "prod", "elsewhere"}, "id_ed25519"},
+		{"a host without IdentityFile", []string{"gw"}, "id_ed25519"},
+		{"not a managed host", []string{"deploy@srv.example.com"}, "id_ed25519"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w, calls := connectWorld(t, 0)
+			w.run("host", "add", "prod", "prod.example.com", "--key", "produccion")
+			w.run("host", "add", "gw", "gw.example.com", "--agent")
+			if code := w.run(append([]string{"connect"}, tt.args...)...); code != ui.ExitOK {
+				t.Fatalf("exit %d: %s", code, w.errOut.String())
+			}
+			if got := (*calls)[0][1]; got != w.pub(tt.key) {
+				t.Fatalf("key = %s, want %s", got, w.pub(tt.key))
+			}
+		})
+	}
+}

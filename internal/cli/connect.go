@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
+	"github.com/letkode/bwkeyssh/internal/sshconfig"
 	"github.com/letkode/bwkeyssh/internal/ui"
 )
 
@@ -19,8 +20,8 @@ func newConnectCmd(a *app) *cobra.Command {
 		Use:   "connect [-i llave] destino [opciones de ssh...]",
 		Short: "Conecta por ssh usando una llave de Bitwarden",
 		Long: "Ejecuta ssh -i ~/.ssh/<llave>.pub -o IdentitiesOnly=yes con el resto de los argumentos tal cual, así ssh solo\n" +
-			"ofrece esa llave del agente (evita «Too many authentication failures»). Sin -i usa la llave por defecto\n" +
-			"(keys.default_key). -i recibe solo el nombre de la llave, sin ruta ni .pub, y puede ir en cualquier posición\n" +
+			"ofrece esa llave del agente (evita «Too many authentication failures»). Sin -i usa la llave del host si el\n" +
+			"destino es uno creado con «host add», y si no la llave por defecto (keys.default_key). -i recibe solo el nombre de la llave, sin ruta ni .pub, y puede ir en cualquier posición\n" +
 			"hasta un «--». El código de salida es el de ssh.\n\n" +
 			"Si el .pub no existe, créalo con: " + name + " keys pub <llave>.",
 		Example: "  " + name + " connect deploy@servidor.ejemplo.com\n" +
@@ -44,15 +45,20 @@ func newConnectCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			plat, err := a.platform()
+			if err != nil {
+				return fmt.Errorf("detect platform: %w", err)
+			}
+			if keyName == "" {
+				if keyName, err = hostKey(plat.SSHDir(), destination(sshArgs)); err != nil {
+					return &ui.UserError{Msg: err.Error(), Code: ui.ExitError, Err: err}
+				}
+			}
 			if keyName == "" {
 				keyName = l.Config.Keys.DefaultKey
 			}
 			if !validKeyName(keyName) {
 				return ui.UsageError("indica solo el nombre de la llave, sin ruta", "nombre de llave no válido: %q", keyName)
-			}
-			plat, err := a.platform()
-			if err != nil {
-				return fmt.Errorf("detect platform: %w", err)
 			}
 			pub := filepath.Join(plat.SSHDir(), keyName+".pub")
 			if _, err := os.Stat(pub); err != nil {
@@ -74,6 +80,45 @@ func newConnectCmd(a *app) *cobra.Command {
 			return nil
 		},
 	}
+}
+
+// sshValueOptions are the ssh options that take a value.
+const sshValueOptions = "BbcDEeFIiJLlmOoPpQRSWw"
+
+// destination is the first argument that is neither an ssh option nor the
+// value of one, without its "user@" part; "" if there is none.
+func destination(args []string) string {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			if i+1 >= len(args) {
+				return ""
+			}
+			arg = args[i+1]
+		} else if len(arg) > 1 && arg[0] == '-' {
+			// In a cluster such as -vp, only an option that ends it takes the
+			// next argument; -p2222 carries its own value.
+			if at := strings.IndexAny(arg[1:], sshValueOptions); at >= 0 && at == len(arg)-2 {
+				i++
+			}
+			continue
+		}
+		return arg[strings.LastIndex(arg, "@")+1:]
+	}
+	return ""
+}
+
+// hostKey is the key of the managed host named alias, or "" when alias is not
+// one or it has no IdentityFile.
+func hostKey(sshDir, alias string) (string, error) {
+	if alias == "" {
+		return "", nil
+	}
+	h, found, err := sshconfig.Get(sshconfig.HostsPath(sshDir), alias)
+	if err != nil || !found || h.IdentityFile == "" {
+		return "", err
+	}
+	return keyOf(h.IdentityFile), nil
 }
 
 // takeGlobalFlags applies the long global options (--no-input, --config, ...)

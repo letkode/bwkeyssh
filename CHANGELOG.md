@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Cambiado
+
+- `connect` sin `-i` usa la llave propia del host cuando el destino es un host administrado; antes ofrecía la llave por defecto.
+
 ## [0.2.0] - 2026-12-10
 
 Fase F2: configuración SSH y conexión. Validada en WSL y en el OpenSSH de Windows contra un servidor real (ver `PLAN.md`, sección 12).

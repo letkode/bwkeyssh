@@ -283,7 +283,7 @@ bwkeyssh connect -i produccion ubuntu@prod.ejemplo.com -p 2222  # con otra llave
 bwkeyssh connect mi-servidor -L 8080:localhost:80
 ```
 
-Ejecuta `ssh -i ~/.ssh/<llave>.pub -o IdentitiesOnly=yes <el resto>`: `ssh` solo ofrece esa llave del agente, lo que evita `Too many authentication failures` cuando el agente tiene muchas. `-i` recibe solo el nombre de la llave (sin ruta ni `.pub`) y puede ir en cualquier posición hasta un `--`; todo lo demás pasa tal cual a `ssh` (incluido `-v`, que es de `ssh`). El código de salida es el de `ssh`. Si falta el `.pub`, indica `bwkeyssh keys pub <llave>`. Para esta forma corta puedes definir en tu shell `sshb() { bwkeyssh connect "$@"; }`.
+Sin `-i`, si el destino es un host creado con `host add` (también como `usuario@alias`) usa la llave de ese host; si no, la llave por defecto. Ejecuta `ssh -i ~/.ssh/<llave>.pub -o IdentitiesOnly=yes <el resto>`: `ssh` solo ofrece esa llave del agente, lo que evita `Too many authentication failures` cuando el agente tiene muchas. `-i` recibe solo el nombre de la llave (sin ruta ni `.pub`) y puede ir en cualquier posición hasta un `--`; todo lo demás pasa tal cual a `ssh` (incluido `-v`, que es de `ssh`). El código de salida es el de `ssh`. Si falta el `.pub`, indica `bwkeyssh keys pub <llave>`. Para esta forma corta puedes definir en tu shell `sshb() { bwkeyssh connect "$@"; }`.
 
 ### Códigos de salida
 
