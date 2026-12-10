@@ -147,7 +147,11 @@ func (d *doctorRun) checkBW() {
 		d.problem(findingError, "bw", "bw no responde", err.Error(), "reinstala bw")
 		return
 	}
-	d.ok("bw", "bw %s", strings.TrimSpace(string(out)))
+	if v := strings.TrimSpace(string(out)); bwTooOld(v) {
+		d.problem(findingWarn, "bw", "bw "+v+" es anterior a la "+minBWVersion, "versión no admitida", "actualiza bw")
+	} else {
+		d.ok("bw", "bw %s", v)
+	}
 	out, err = d.runCommand(d.ctx, "bw", "status")
 	var status struct {
 		Status string `json:"status"`

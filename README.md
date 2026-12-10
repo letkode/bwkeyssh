@@ -4,7 +4,7 @@ Llaves SSH en Bitwarden, sin llaves privadas en el disco.
 
 `bwkeyssh` prepara el equipo para que **Bitwarden** guarde las llaves SSH y su **app de escritorio** actúe como agente que firma las conexiones. Funciona igual en Windows, WSL (Ubuntu), Linux y macOS. No reemplaza a Bitwarden: migra llaves hacia la bóveda, genera los `.pub`, administra la configuración SSH y conecta WSL con el agente de Windows.
 
-> **Estado:** en desarrollo (fases F0 y F1 terminadas). Hoy están disponibles `version`, `config`, `keys` y `lock`. El avance por fases está en [`PLAN.md`](PLAN.md) y los cambios en [`CHANGELOG.md`](CHANGELOG.md).
+> **Estado:** fases F0 a F3 implementadas. Probado en WSL y Windows; falta probarlo en escritorios Linux y macOS. El avance está en [`PLAN.md`](PLAN.md) y los cambios en [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
@@ -16,11 +16,11 @@ Llaves SSH en Bitwarden, sin llaves privadas en el disco.
 | CLI de Bitwarden (`bw`) | **2025.1.2** | Con la sesión iniciada (`bw login`). |
 | `ssh` | la del sistema | OpenSSH. |
 
-Con versiones menores, `bwkeyssh setup` y `bwkeyssh doctor` mostrarán un aviso (disponible en la fase F3). No hace falta nada más: ni `jq`, ni `puttygen`, ni `socat`, ni `npiperelay`.
+Con un `bw` anterior, `bwkeyssh setup` y `bwkeyssh doctor` muestran un aviso (la versión de la app de escritorio no la pueden comprobar). No hace falta nada más: ni `jq`, ni `puttygen`, ni `socat`, ni `npiperelay`.
 
 ## Instalación
 
-Cada release publica un binario por plataforma y un `checksums.txt`:
+Cada [release](https://github.com/letkode/bwkeyssh/releases) publica un binario por plataforma, `checksums.txt` y su firma.
 
 | Sistema | Archivo |
 |---|---|
@@ -31,27 +31,33 @@ Cada release publica un binario por plataforma y un `checksums.txt`:
 | Windows (Intel/AMD) | `bwkeyssh_windows_amd64.exe` |
 | Windows (ARM) | `bwkeyssh_windows_arm64.exe` |
 
-El repositorio es privado, así que la descarga se hace con [`gh`](https://cli.github.com/) autenticado con una cuenta con acceso a `letkode`.
-
-**Linux, WSL y macOS:**
+**Linux y WSL** (en macOS cambia el nombre del archivo y usa `shasum -a 256`):
 
 ```bash
-gh release download -R letkode/bwkeyssh -p 'bwkeyssh_linux_amd64' -p checksums.txt
-sha256sum -c --ignore-missing checksums.txt      # en macOS: shasum -a 256 -c --ignore-missing checksums.txt
-install -m 0755 bwkeyssh_linux_amd64 ~/.local/bin/bwkeyssh
-bwkeyssh version
+cd "$(mktemp -d)"
+base=https://github.com/letkode/bwkeyssh/releases/latest/download
+curl -fLO "$base/bwkeyssh_linux_amd64" && curl -fLO "$base/checksums.txt"
+sha256sum -c --ignore-missing checksums.txt
+mkdir -p ~/.local/bin && install -m 0755 bwkeyssh_linux_amd64 ~/.local/bin/bwkeyssh
+bwkeyssh setup
 ```
+
+Si `bwkeyssh` no se encuentra, agrega `~/.local/bin` al `PATH` y abre una terminal nueva. En WSL, `setup` descarga y verifica solo el ejecutable de Windows.
 
 **Windows (PowerShell):**
 
 ```powershell
-gh release download -R letkode/bwkeyssh -p 'bwkeyssh_windows_amd64.exe' -p checksums.txt
-(Get-FileHash .\bwkeyssh_windows_amd64.exe -Algorithm SHA256).Hash   # compáralo con checksums.txt
-New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\bwkeyssh\bin" | Out-Null
-Move-Item .\bwkeyssh_windows_amd64.exe "$env:LOCALAPPDATA\bwkeyssh\bin\bwkeyssh.exe"
-# Agrega $env:LOCALAPPDATA\bwkeyssh\bin al PATH del usuario y abre una terminal nueva.
-bwkeyssh version
+$dir = "$env:LOCALAPPDATA\bwkeyssh\bin"
+New-Item -ItemType Directory -Force $dir | Out-Null
+curl.exe -fL -o "$dir\bwkeyssh.exe" https://github.com/letkode/bwkeyssh/releases/latest/download/bwkeyssh_windows_amd64.exe
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path","User") + ";$dir", "User")
+# abre una terminal nueva
+bwkeyssh setup
 ```
+
+Antes de `setup`: la app de Bitwarden abierta, con el agente SSH activado, y `bw login` hecho. En Windows y WSL, el servicio `ssh-agent` de Windows debe estar deshabilitado (`setup` te muestra el comando).
+
+Después se actualiza con `bwkeyssh update`.
 
 ---
 
@@ -312,7 +318,7 @@ Detiene y elimina el puente y su socket, quita los bloques marcados de los perfi
 
 ### Actualizar (`update`)
 
-`bwkeyssh update` descarga la última versión publicada, verifica que la lista de checksums esté **firmada** (Ed25519, con la clave pública incluida en el programa y ligada al número de versión) y que cada archivo coincida, y solo entonces reemplaza el programa. En WSL actualiza también `bwkeyssh.exe` y reinicia el puente. Sin firma válida no instala nada y nunca baja de versión (`--force` reinstala la última). `--check` solo informa. Mientras el repositorio sea privado hace falta un token de solo lectura en `BWKEYSSH_GITHUB_TOKEN`.
+`bwkeyssh update` descarga la última versión publicada, verifica que la lista de checksums esté **firmada** (Ed25519, con la clave pública incluida en el programa y ligada al número de versión) y que cada archivo coincida, y solo entonces reemplaza el programa. En WSL actualiza también `bwkeyssh.exe` y reinicia el puente. Sin firma válida no instala nada y nunca baja de versión (`--force` reinstala la última). `--check` solo informa.
 
 ### Códigos de salida
 

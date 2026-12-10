@@ -22,6 +22,7 @@ import (
 type fakeSystem struct {
 	calls         []string
 	bwMissing     bool
+	bwVersion     string
 	bwStatus      string
 	agentService  string // output of sc.exe qc ssh-agent
 	systemd       string // output of is-system-running
@@ -38,6 +39,9 @@ func (f *fakeSystem) run(_ context.Context, name string, args ...string) ([]byte
 	case name == "bw" && f.bwMissing:
 		return nil, exec.ErrNotFound
 	case line == "bw --version":
+		if f.bwVersion != "" {
+			return []byte(f.bwVersion + "\n"), nil
+		}
 		return []byte("2026.11.1\n"), nil
 	case line == "bw status":
 		return []byte(`{"status":"` + f.bwStatus + `"}`), nil

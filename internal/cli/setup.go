@@ -19,12 +19,18 @@ import (
 	"github.com/letkode/bwkeyssh/internal/profile"
 	"github.com/letkode/bwkeyssh/internal/sshconfig"
 	"github.com/letkode/bwkeyssh/internal/ui"
+	"github.com/letkode/bwkeyssh/internal/update"
 )
 
 const nodeOptionsExport = `export NODE_OPTIONS="--dns-result-order=ipv4first --no-network-family-autoselection"`
 
 // disableServiceHint is the PowerShell that frees the agent pipe for Bitwarden.
 const disableServiceHint = "en PowerShell como administrador: Stop-Service ssh-agent; Set-Service ssh-agent -StartupType Disabled"
+
+// minBWVersion is the oldest bw supported.
+const minBWVersion = "2025.1.2"
+
+func bwTooOld(version string) bool { return update.Newer(minBWVersion, version) }
 
 type setupOptions struct {
 	replaceLegacy bool
@@ -119,6 +125,8 @@ func (s *setupRun) checkBW() {
 		s.fail("no se encontró bw: instálalo desde https://bitwarden.com/help/cli/ y vuelve a ejecutar setup")
 	case err != nil:
 		s.fail("bw no responde: %v", err)
+	case bwTooOld(strings.TrimSpace(string(out))):
+		s.warn("bw %s es anterior a la %s, la mínima admitida: actualízalo", strings.TrimSpace(string(out)), minBWVersion)
 	default:
 		s.ok("bw %s", strings.TrimSpace(string(out)))
 	}

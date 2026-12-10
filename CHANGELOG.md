@@ -6,9 +6,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
+Fase F3: agente, puente de WSL, `setup`, diagnóstico y actualización. Primera versión pública y firmada.
+
 ### Agregado
 
 - Licencia MIT.
+- `setup` y `doctor` avisan si `bw` es anterior a la 2025.1.2.
 - `setup`: prepara el equipo de forma repetible (puente como servicio de usuario en WSL, perfil del shell, `Include`, comprobaciones de `bw` y del agente) y reemplaza, con confirmación, la versión anterior en shell script.
 - `doctor [--json]`: diagnóstico sin cambios, con causa y arreglo de cada problema.
 - `uninstall [--purge] [--remove-hosts]`: revierte `setup`. Desde ahora se anotan los `.pub` escritos para que `--purge` borre solo esos.
@@ -111,7 +116,8 @@ Primera versión de prueba: base del proyecto (fase F0). Sirve para validar la C
 - Binarios para Windows, Linux y macOS (amd64 y arm64) con `checksums.txt`.
 - Entorno de desarrollo con Docker Compose y CI en Ubuntu, Windows y macOS.
 
-[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/letkode/bwkeyssh/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/letkode/bwkeyssh/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/letkode/bwkeyssh/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/letkode/bwkeyssh/compare/v0.0.2...v0.1.0

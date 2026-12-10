@@ -369,7 +369,7 @@ socket = "auto"
 **Para el humano:**
 
 - [x] Nombre del comando: `bwkeyssh` (libre en GitHub al 2026-12-08).
-- [x] Owner y visibilidad del repositorio: `github.com/letkode/bwkeyssh`, **privado** por ahora (2026-12-09). Publicar en `winget` exige hacerlo público.
+- [x] Owner y visibilidad del repositorio: `github.com/letkode/bwkeyssh`, **público** desde el 2026-12-10 (licencia MIT), con el historial reescrito para quitar datos personales; los releases anteriores a la 0.3.0 se borraron.
 - [x] Llaves en colecciones de organización: **sí, pero solo si se activa** (2026-12-09). Por defecto `bitwarden.scope = "personal"`; usar la organización exige `--org`/`--collection` o configurarlo explícitamente.
 - [x] Versión mínima: **Bitwarden escritorio 2025.1.2 y CLI `bw` 2025.1.2** (2026-12-09, ver evidencia en hallazgos). Con una versión menor, `setup` y `doctor` muestran un AVISO con la versión encontrada y cómo actualizar; no bloquean.
 

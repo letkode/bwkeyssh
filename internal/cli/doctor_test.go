@@ -85,6 +85,7 @@ func TestDoctorDetects(t *testing.T) {
 			writeFile(t, windowsBinary(w.plat.WinHome), `{"version":"9","commit":"x"}`)
 		}, "windows-exe", ui.ExitOK, "--windows-exe"},
 		{"not logged in", func(_ *world, f *fakeSystem) { f.bwStatus = "unauthenticated" }, "session", ui.ExitOK, "bw login"},
+		{"old bw", func(_ *world, f *fakeSystem) { f.bwVersion = "2024.12.0" }, "bw", ui.ExitOK, "actualiza"},
 		{"bw missing", func(_ *world, f *fakeSystem) { f.bwMissing = true }, "bw", ui.ExitError, "bitwarden.com"},
 		{"terminal without the profile", func(w *world, _ *fakeSystem) { w.env["SSH_AUTH_SOCK"] = "/tmp/other" }, "auth-sock", ui.ExitOK, "terminal nueva"},
 		{"no profile block", func(w *world, _ *fakeSystem) { _ = os.Remove(w.homeFile(".bashrc")) }, "profile", ui.ExitOK, "setup"},
