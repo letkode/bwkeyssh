@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Agregado
+
+- Paquete interno `agent`: encuentra el agente SSH de cada plataforma y distingue sin agente, agente sin llaves (Bitwarden bloqueado) y agente con llaves.
+
 ### Cambiado
 
 - `connect` sin `-i` usa la llave propia del host cuando el destino es un host administrado; antes ofrecía la llave por defecto.
