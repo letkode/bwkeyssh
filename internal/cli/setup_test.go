@@ -27,6 +27,7 @@ type fakeSystem struct {
 	systemd       string // output of is-system-running
 	legacyEnabled bool
 	psProfile     string
+	linger        bool
 }
 
 func (f *fakeSystem) run(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -43,9 +44,13 @@ func (f *fakeSystem) run(_ context.Context, name string, args ...string) ([]byte
 		return []byte(f.agentService), nil
 	case name == "powershell.exe":
 		return []byte(f.psProfile + "\r\n"), nil
-	case name == "pwsh.exe", name == "loginctl":
-		if name == "pwsh.exe" {
-			return nil, exec.ErrNotFound
+	case name == "pwsh.exe":
+		return nil, exec.ErrNotFound
+	case strings.HasPrefix(line, "loginctl show-user"):
+		return []byte(map[bool]string{true: "Linger=yes\n", false: "Linger=no\n"}[f.linger]), nil
+	case line == "loginctl enable-linger":
+		if f.linger {
+			return nil, errors.New("access denied")
 		}
 		return nil, nil
 	case line == "systemctl --user is-system-running":
@@ -426,4 +431,12 @@ func TestSetupReportsBWAndAgentProblems(t *testing.T) {
 			t.Fatalf("exit %d after %d probes:\n%s", code, probes, w.out.String())
 		}
 	})
+}
+
+func TestSetupLingerAlreadyOn(t *testing.T) {
+	w, f := setupWorld(t)
+	f.linger = true
+	if code := w.run("setup"); code != ui.ExitOK || strings.Contains(w.out.String(), "linger") || f.ran("loginctl enable-linger") != 0 {
+		t.Fatalf("exit %d, calls %q:\n%s", code, f.calls, w.out.String())
+	}
 }

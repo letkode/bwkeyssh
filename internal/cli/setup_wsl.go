@@ -111,15 +111,25 @@ func (s *setupRun) installService(command []string) bridgeMode {
 			return bridgeNone
 		}
 	}
-	if _, err := s.runCommand(s.ctx, "loginctl", "enable-linger"); err != nil {
-		s.warn("no se pudo activar linger; el puente corre mientras haya una sesión de WSL abierta")
-	}
+	s.enableLinger()
 	if changed {
 		s.ok("servicio del puente instalado: %s", unit)
 	} else {
 		s.ok("servicio del puente sin cambios: %s", unit)
 	}
 	return bridgeService
+}
+
+// enableLinger keeps the user's services running without a session. Asking
+// first matters: enable-linger can be denied when it is already on.
+func (s *setupRun) enableLinger() {
+	out, err := s.runCommand(s.ctx, "loginctl", "show-user", s.getenv("USER"), "--property=Linger")
+	if err == nil && strings.TrimSpace(string(out)) == "Linger=yes" {
+		return
+	}
+	if _, err := s.runCommand(s.ctx, "loginctl", "enable-linger"); err != nil {
+		s.warn("no se pudo activar linger; el puente corre mientras haya una sesión de WSL abierta")
+	}
 }
 
 // systemdQuote quotes one word of ExecStart.
