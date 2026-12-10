@@ -13,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/letkode/bwkeyssh/internal/agent"
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
 	"github.com/letkode/bwkeyssh/internal/platform"
 	"github.com/letkode/bwkeyssh/internal/ui"
@@ -45,6 +46,12 @@ type app struct {
 	sshCapture func(ctx context.Context, args []string, stdin io.Reader) ([]byte, error)
 	// sshRun runs ssh attached to the terminal and returns its exit code.
 	sshRun func(ctx context.Context, args []string) (int, error)
+	// command runs a system program and returns its standard output.
+	command func(ctx context.Context, name string, args ...string) ([]byte, error)
+	// executable is the path of this program; probe asks the SSH agent.
+	executable func() (string, error)
+	probe      func(ctx context.Context, addresses []string) agent.Result
+	sleep      func(time.Duration)
 }
 
 // Execute runs the command line and returns the process exit code.
@@ -102,7 +109,7 @@ func newRootCmd(a *app) *cobra.Command {
 	pf.BoolVarP(&a.opts.Yes, "yes", "y", false, "asume \"sí\" en confirmaciones no destructivas")
 
 	localize(root)
-	root.AddCommand(newVersionCmd(a), newConfigCmd(a), newKeysCmd(a), newHostCmd(a), newConnectCmd(a), newBridgeCmd(a), newRelayCmd(a), newLockCmd(a))
+	root.AddCommand(newVersionCmd(a), newConfigCmd(a), newKeysCmd(a), newHostCmd(a), newConnectCmd(a), newSetupCmd(a), newBridgeCmd(a), newRelayCmd(a), newLockCmd(a))
 	return root
 }
 

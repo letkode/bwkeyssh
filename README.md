@@ -193,6 +193,7 @@ export.format           = "pem"         variable BWKEYSSH_EXPORT_FORMAT
 | `bwkeyssh host rm <alias>` | Quita un host; la llave y su `.pub` no se tocan. |
 | `bwkeyssh host authorize <alias> [--with <llave>]` | Agrega la llave del host a `authorized_keys` del servidor (como `ssh-copy-id`). |
 | `bwkeyssh connect [-i llave] destino [opciones de ssh...]` | Conecta por `ssh` ofreciendo solo esa llave del agente. |
+| `bwkeyssh setup [--replace-legacy] [--windows-exe ruta]` | Deja el equipo listo: puente en WSL, perfil del shell, `Include` y comprobaciones. |
 | `bwkeyssh bridge` | Solo WSL: pone el agente de Bitwarden de Windows en `~/.ssh/agent.sock`. |
 | `bwkeyssh lock` | Bloquea Bitwarden y borra la sesión guardada. |
 
@@ -285,6 +286,18 @@ bwkeyssh connect mi-servidor -L 8080:localhost:80
 ```
 
 Sin `-i`, si el destino es un host creado con `host add` (también como `usuario@alias`) usa la llave de ese host; si no, la llave por defecto. Ejecuta `ssh -i ~/.ssh/<llave>.pub -o IdentitiesOnly=yes <el resto>`: `ssh` solo ofrece esa llave del agente, lo que evita `Too many authentication failures` cuando el agente tiene muchas. `-i` recibe solo el nombre de la llave (sin ruta ni `.pub`) y puede ir en cualquier posición hasta un `--`; todo lo demás pasa tal cual a `ssh` (incluido `-v`, que es de `ssh`). El código de salida es el de `ssh`. Si falta el `.pub`, indica `bwkeyssh keys pub <llave>`. Para esta forma corta puedes definir en tu shell `sshb() { bwkeyssh connect "$@"; }`.
+
+### Preparar el equipo (`setup`)
+
+`setup` se puede repetir: solo cambia lo que falta y deja un respaldo `.bak-<fecha>` de cada archivo que toca. Cada paso dice `OK`, `AVISO` o `ERROR`.
+
+1. Comprueba `bw` (no lo instala).
+2. En Windows y WSL exige que el servicio `ssh-agent` de Windows esté deshabilitado; si no, muestra el comando de PowerShell y no instala nada del agente.
+3. En WSL copia `bwkeyssh.exe` a `%LOCALAPPDATA%\bwkeyssh\bin\` e instala el servicio de usuario `bwkeyssh-agent-bridge`. El ejecutable de Windows debe ser de la misma versión: déjalo junto a `bwkeyssh` o indícalo con `--windows-exe`. Sin systemd, el puente se arranca desde el perfil del shell.
+4. Agrega al perfil un bloque marcado con `SSH_AUTH_SOCK`, `NODE_OPTIONS` y la función `sshb` (en Windows, en el perfil de PowerShell).
+5. Asegura el `Include` de la configuración SSH, comprueba cuántas llaves ofrece el agente y si `bw` tiene sesión.
+
+Si encuentra la versión anterior en shell script (servicio `bitwarden-ssh-agent` y sus bloques), usa el mismo socket: pregunta antes de deshabilitar el servicio y quitar los bloques (sin terminal, `--replace-legacy`). No borra sus archivos; para volver atrás restaura los respaldos y ejecuta `systemctl --user enable --now bitwarden-ssh-agent`.
 
 ### Códigos de salida
 

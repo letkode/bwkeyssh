@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/letkode/bwkeyssh/internal/agent"
 	"github.com/letkode/bwkeyssh/internal/keys"
 	"github.com/letkode/bwkeyssh/internal/platform"
 	"github.com/letkode/bwkeyssh/internal/ui"
@@ -86,6 +87,10 @@ type world struct {
 	// sshCapture replaces the ssh client when set.
 	sshCapture func(ctx context.Context, args []string, stdin io.Reader) ([]byte, error)
 	sshRun     func(ctx context.Context, args []string) (int, error)
+	// system replaces the programs setup runs, and the agent.
+	command    func(ctx context.Context, name string, args ...string) ([]byte, error)
+	executable string
+	probe      func(ctx context.Context, addresses []string) agent.Result
 	out        bytes.Buffer
 	errOut     bytes.Buffer
 }
@@ -118,6 +123,9 @@ func (w *world) run(args ...string) int {
 	a.clock = func() time.Time { return w.now }
 	a.sshCapture = w.sshCapture
 	a.sshRun = w.sshRun
+	a.command, a.probe = w.command, w.probe
+	a.executable = func() (string, error) { return w.executable, nil }
+	a.sleep = func(time.Duration) {}
 	return a.run(append([]string{"--no-input"}, args...))
 }
 
