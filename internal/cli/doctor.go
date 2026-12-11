@@ -61,7 +61,7 @@ func (d *doctorRun) problem(status, check, message, cause, fix string) {
 const symptoms = `Síntomas que no se ven sin conectar:
   Permission denied (publickey)             la llave no está autorizada o el usuario es otro: host authorize
   Too many authentication failures          el cliente ofrece todas las llaves: host add --key
-  agent refused operation                   falta PubkeyAuthentication unbound: host add vuelve a escribir el host
+  agent refused operation                   activa ssh.pubkey_unbound = true y escribe el host otra vez con host add
   No provider available for Unknown key file  JetBrains no lee un .pub: host add --agent`
 
 func newDoctorCmd(a *app) *cobra.Command {
@@ -307,24 +307,28 @@ func (d *doctorRun) checkHosts(t sshTarget, agentKeys int) {
 			d.problem(findingWarn, "host-agent", fmt.Sprintf("el host %s no fija una llave y el agente tiene %d", who, agentKeys),
 				"el servidor puede responder Too many authentication failures", buildinfo.Name+" host add "+h.Alias+" --key <llave>, salvo que el cliente lo exija así")
 		}
+		if h.Managed && h.IdentityFile != "" && h.PubkeyUnbound && !d.cfg.SSH.PubkeyUnbound {
+			d.problem(findingWarn, "unbound", "el host "+who+" tiene PubkeyAuthentication unbound",
+				"JetBrains Gateway falla con Too many authentication failures (Socket closed)", rewriteHost(h)+" (reescribe el host)")
+		}
 		if h.Managed && strings.HasPrefix(h.IdentityAgent, `\`) {
 			d.problem(findingError, "agent-path", "el host "+who+" tiene la ruta del agente con \\ y ssh de Windows no la entiende",
-				"ssh no llega al agente: Permission denied (publickey)", rewriteAgentHost(h)+" (reescribe el host)")
+				"ssh no llega al agente: Permission denied (publickey)", rewriteHost(h)+" (reescribe el host)")
 		}
 		if h.Managed && h.IdentityFile == "" && h.PubkeyUnbound {
 			d.problem(findingError, "agent-unbound", "el host "+who+" es de agente y tiene PubkeyAuthentication unbound",
-				"JetBrains Gateway falla con Too many authentication failures (Socket closed)", rewriteAgentHost(h)+" (reescribe el host)")
+				"JetBrains Gateway falla con Too many authentication failures (Socket closed)", rewriteHost(h)+" (reescribe el host)")
 		}
 		if h.Managed && h.IdentityFile != "" && d.cfg.SSH.PubkeyUnbound && !h.PubkeyUnbound {
 			d.problem(findingWarn, "pubkey-unbound", "el host "+who+" no tiene PubkeyAuthentication unbound",
-				"el agente puede responder agent refused operation", buildinfo.Name+" host add "+h.Alias+" (reescribe el host)")
+				"el agente puede responder agent refused operation", rewriteHost(h)+" (reescribe el host)")
 		}
 	}
 }
 
-// rewriteAgentHost is the command that writes an agent host again, with the
-// values it already has.
-func rewriteAgentHost(h sshconfig.Host) string {
+// rewriteHost is the command that writes a host again, with the values it
+// already has.
+func rewriteHost(h sshconfig.Host) string {
 	args := []string{buildinfo.Name, "host", "add", h.Alias, h.HostName}
 	if h.User != "" {
 		args = append(args, h.User)
@@ -332,5 +336,8 @@ func rewriteAgentHost(h sshconfig.Host) string {
 	if h.User != "" && h.Port != 0 {
 		args = append(args, strconv.Itoa(h.Port))
 	}
-	return strings.Join(append(args, "--agent"), " ")
+	if h.IdentityFile == "" {
+		return strings.Join(append(args, "--agent"), " ")
+	}
+	return strings.Join(append(args, "--key", keyOf(h.IdentityFile)), " ")
 }

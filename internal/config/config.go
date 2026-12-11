@@ -77,7 +77,7 @@ func Defaults() Config {
 		Keys:      Keys{DefaultKey: "id_ed25519", PubDirs: []string{"auto"}},
 		Export:    Export{Format: "openssh", PPKVersion: 3},
 		Session:   Session{Cache: true},
-		SSH:       SSH{PubkeyUnbound: true},
+		SSH:       SSH{PubkeyUnbound: false},
 		Agent:     Agent{Socket: "auto"},
 	}
 }

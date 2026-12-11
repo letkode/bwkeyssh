@@ -54,8 +54,7 @@ func TestHostAddWithKey(t *testing.T) {
 		"    User deploy\n" +
 		"    Port 2222\n" +
 		"    IdentityFile ~/.ssh/mi-servidor.pub\n" +
-		"    IdentitiesOnly yes\n" +
-		"    PubkeyAuthentication unbound\n"
+		"    IdentitiesOnly yes\n"
 	if got := w.readFile(w.hostsConf()); got != want {
 		t.Fatalf("hosts.conf:\n%s\nwant:\n%s", got, want)
 	}
@@ -126,14 +125,14 @@ func TestHostAddDefaultKeyWarns(t *testing.T) {
 	}
 }
 
-func TestHostAddPubkeyUnboundCanBeDisabled(t *testing.T) {
+func TestHostAddPubkeyUnboundIsOptIn(t *testing.T) {
 	w := newWorld(t)
-	w.env["BWKEYSSH_SSH_PUBKEY_UNBOUND"] = "false"
+	w.env[buildinfo.EnvPrefix()+"SSH_PUBKEY_UNBOUND"] = "true"
 	if code := w.run("host", "add", "srv", "srv.example.com", "--key", "k"); code != ui.ExitOK {
 		t.Fatalf("exit %d: %s", code, w.errOut.String())
 	}
-	if strings.Contains(w.readFile(w.hostsConf()), "PubkeyAuthentication") {
-		t.Fatalf("PubkeyAuthentication written despite ssh.pubkey_unbound = false:\n%s", w.readFile(w.hostsConf()))
+	if !strings.Contains(w.readFile(w.hostsConf()), "PubkeyAuthentication unbound") {
+		t.Fatalf("ssh.pubkey_unbound = true not honoured:\n%s", w.readFile(w.hostsConf()))
 	}
 }
 
