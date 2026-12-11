@@ -311,7 +311,7 @@ Si encuentra la versión anterior en shell script (servicio `bitwarden-ssh-agent
 
 ### Diagnosticar (`doctor`)
 
-`bwkeyssh doctor` no cambia nada. Revisa `bw` y su sesión, el servicio `ssh-agent` de Windows, el ejecutable de Windows y el puente (WSL), el agente y sus llaves, `SSH_AUTH_SOCK`, el perfil, el `Include`, el `.pub` de la llave por defecto y los de cada host, y `PubkeyAuthentication unbound`. Cada problema muestra causa y arreglo; sale con `4` si no hay agente y con `1` ante otro error. `bwkeyssh doctor --help` lista además los síntomas que solo se ven al conectar.
+`bwkeyssh doctor` no cambia nada. Revisa `bw` y su sesión, el servicio `ssh-agent` de Windows, el ejecutable de Windows y el puente (WSL), el agente y sus llaves, `SSH_AUTH_SOCK`, el perfil, el `Include`, el `.pub` de la llave por defecto y los de cada host, y `PubkeyAuthentication unbound`. También avisa si hay **llaves privadas en disco** en `~/.ssh` (en WSL, también en la carpeta de Windows), indicando si tienen passphrase y cómo guardarlas en Bitwarden; solo las lee, no las toca. Cada problema muestra causa y arreglo; sale con `4` si no hay agente y con `1` ante otro error. `bwkeyssh doctor --help` lista además los síntomas que solo se ven al conectar.
 
 ### Desinstalar (`uninstall`)
 

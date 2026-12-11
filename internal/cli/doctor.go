@@ -16,6 +16,7 @@ import (
 	"github.com/letkode/bwkeyssh/internal/agent"
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
 	"github.com/letkode/bwkeyssh/internal/config"
+	"github.com/letkode/bwkeyssh/internal/keys"
 	"github.com/letkode/bwkeyssh/internal/platform"
 	"github.com/letkode/bwkeyssh/internal/profile"
 	"github.com/letkode/bwkeyssh/internal/sshconfig"
@@ -286,7 +287,54 @@ func (d *doctorRun) checkSSHConfig(agentKeys int) {
 			d.ok("default-pub", "está el .pub de la llave por defecto en %s", t.sshDir)
 		}
 		d.checkHosts(t, agentKeys)
+		d.checkLooseKeys(t)
 	}
+}
+
+// checkLooseKeys warns about private key files in a .ssh folder: they are
+// what this tool exists to avoid, and clients may pick them up on their own.
+// It only reads them, and never shows their content.
+func (d *doctorRun) checkLooseKeys(t sshTarget) {
+	entries, err := os.ReadDir(t.sshDir)
+	if err != nil {
+		return // no folder, nothing loose
+	}
+	for _, e := range entries {
+		path := filepath.Join(t.sshDir, e.Name())
+		fi, err := os.Stat(path)
+		if err != nil || !fi.Mode().IsRegular() || fi.Size() > maxKeyFileSize {
+			continue
+		}
+		protection, private := privateKeyFile(path)
+		if !private {
+			continue
+		}
+		d.problem(findingWarn, "private-key", "hay una llave privada en disco ("+protection+"): "+path,
+			"quien lea el archivo se la lleva; además JetBrains puede usarla sin que lo notes",
+			buildinfo.Name+" keys import "+path+" --remove-originals (si Bitwarden ya tiene otra llave con ese nombre, renombra antes el archivo)")
+	}
+}
+
+// privateKeyFile reports whether path holds a private key and how it is
+// protected.
+func privateKeyFile(path string) (protection string, private bool) {
+	data, err := os.ReadFile(path) //nolint:gosec // a file of the user's .ssh folder
+	if err != nil {
+		return "", false
+	}
+	defer clear(data)
+	switch format, _ := keys.Detect(data); format { //nolint:exhaustive // only the private formats matter
+	case keys.OpenSSH, keys.PEMPKCS1, keys.PEMSEC1, keys.PKCS8, keys.PKCS8Encrypted, keys.PPKv2, keys.PPKv3:
+	default:
+		return "", false
+	}
+	switch _, _, err := keys.Parse(data, nil); {
+	case err == nil:
+		return "sin passphrase", true
+	case errors.Is(err, keys.ErrPassphraseRequired):
+		return "con passphrase", true
+	}
+	return "formato no legible", true
 }
 
 func (d *doctorRun) checkHosts(t sshTarget, agentKeys int) {

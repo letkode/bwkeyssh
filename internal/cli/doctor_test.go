@@ -144,3 +144,41 @@ func TestDoctorChangesNothing(t *testing.T) {
 		}
 	}
 }
+
+func TestDoctorWarnsAboutPrivateKeysOnDisk(t *testing.T) {
+	w, _ := healthyWorld(t)
+	winSSH := filepath.Join(w.plat.WinHome, ".ssh")
+	plain, locked := w.homeFile(".ssh/old_key"), filepath.Join(winSSH, "id_ed25519")
+	writeFile(t, plain, string(fixture(t, "ed25519_openssh")))
+	writeFile(t, locked, string(fixture(t, "ed25519_openssh_enc")))
+	// Not private keys: no warning for these.
+	writeFile(t, w.homeFile(".ssh/known_hosts"), "host ssh-ed25519 AAAA\n")
+	writeFile(t, filepath.Join(winSSH, "server.crt"), string(fixture(t, "cert.pem")))
+
+	code := w.run("--json", "doctor")
+	var list []finding
+	if err := json.Unmarshal(w.out.Bytes(), &list); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, w.out.String())
+	}
+	got := map[string]bool{}
+	for _, f := range list {
+		if f.Check == "private-key" {
+			got[f.Message] = true
+		}
+	}
+	want := []string{
+		"hay una llave privada en disco (sin passphrase): " + plain,
+		"hay una llave privada en disco (con passphrase): " + locked,
+	}
+	if code != ui.ExitOK || len(got) != len(want) || !got[want[0]] || !got[want[1]] {
+		t.Fatalf("exit %d, findings %v\nwant %v", code, got, want)
+	}
+	if strings.Contains(w.out.String(), "PRIVATE KEY") {
+		t.Fatal("doctor showed key content")
+	}
+	for _, p := range []string{plain, locked} {
+		if _, err := os.Stat(p); err != nil {
+			t.Fatalf("doctor must not touch the file: %v", err)
+		}
+	}
+}
