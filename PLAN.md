@@ -225,6 +225,23 @@ Reglas de dependencia entre paquetes: `cli` puede usar todos; `vault` puede usar
 
 **Fin de F3:** detenerse y resumir. Criterio global: en un WSL limpio con Bitwarden configurado, `bwkeyssh setup` deja `ssh-add -l` mostrando las llaves sin `socat` ni `npiperelay`; `doctor` detecta cada falla de la sección 10.2; `uninstall` deja el equipo como estaba.
 
+### F4 — Varias cuentas de Bitwarden (perfiles)
+
+Contexto y decisión (2026-12-11): el usuario tiene una cuenta personal y tendrá una o más de empresa (posiblemente de dos empresas distintas). Está medido que el agente SSH de la app de Bitwarden **sirve solo las llaves de la cuenta activa** (sección 12), así que los perfiles se apoyan en ese agente: cambiar de cuenta en la app decide qué llaves hay. Un agente propio que junte las llaves de varias cuentas **queda fuera de esta fase** (idea futura).
+
+Requisitos del usuario: número de perfiles abierto; al crear uno se pide un identificador; servidor configurable por perfil; organización y colección configurables, opcionales, y si falta la colección se elige de una lista; datos separados por cuenta para poder desinstalar una sola; el perfil actual sigue funcionando sin migrar nada.
+
+- [ ] **T4.1 Perfiles en la configuración.** `[profiles.<nombre>]` con las mismas claves que `[bitwarden]` (`server`, `item_prefix`, `scope`, `organization`, `collection`) y `default_key`. El bloque `[bitwarden]` actual es el perfil `personal` (implícito, sin migración). Selección: `--profile`, `BWKEYSSH_PROFILE`, `profile.default`. Nombres validados (`[a-z0-9-]`, sin colisión).
+- [ ] **T4.2 Bitwarden por perfil.** Cada perfil no personal usa su propio `BITWARDENCLI_APPDATA_DIR` (`<config>/profiles/<nombre>/bw`), su `bw config server` y su caché de sesión. El perfil `personal` conserva el directorio por defecto de `bw` (su inicio de sesión actual sigue vigente).
+- [ ] **T4.3 Comando `profile`.** `add <nombre>` (pregunta servidor, si usa organización y qué colección: la elige de una lista tras iniciar sesión; todo opcional y con flags para el modo sin terminal), `list`, `show`, `login`, `use` (cambia el predeterminado), `rm`.
+- [ ] **T4.4 `keys` y `host` con perfil.** Los comandos respetan el perfil. Los hosts de un perfil no personal van en `~/.ssh/bwkeyssh/hosts.<nombre>.conf` y sus `.pub` en `~/.ssh/bwkeyssh/<nombre>/`; el bloque `Include` pasa a cubrir todos los `hosts*.conf` (el archivo del perfil `personal` no cambia de sitio). Cada host guarda su perfil. `host add --multiplex` (opcional, apagado por defecto) añade `ControlMaster auto`/`ControlPersist` para reutilizar la conexión mientras se cambia de cuenta.
+- [ ] **T4.5 `connect` y `doctor` conscientes del perfil.** Si la llave del host no está en el agente, `connect` y `doctor` dicen qué cuenta activar en la app (y no un `Permission denied` sin explicación). `doctor` revisa cada perfil (sesión de `bw`, servidor, `.pub` de sus hosts).
+- [ ] **T4.6 `uninstall --profile <nombre>`.** Quita solo los hosts, `.pub`, caché de sesión y datos de `bw` de ese perfil (con confirmación). Sin `--profile`, el comportamiento actual (todo). No toca Bitwarden.
+- [ ] **T4.7 Documentación.** README (perfiles, límite de la cuenta activa, `ControlMaster`), CHANGELOG, esta sección 12.
+- [ ] **T4.8 Prueba real** con la cuenta personal y una de prueba o de empresa: crear el perfil, importar o crear una llave, `host add`, conectar con cada cuenta activa y comprobar el aviso cuando es la otra; `uninstall --profile`.
+
+**Fin de F4:** detenerse y resumir. Criterio global: con dos perfiles, cada host conecta cuando su cuenta está activa en la app y explica qué activar cuando no; el perfil `personal` de una instalación existente funciona sin cambios; `uninstall --profile X` deja intacto el resto.
+
 ---
 
 ## 9. Especificaciones de referencia
@@ -444,3 +461,4 @@ socket = "auto"
   - **Gateway, explicación de la diferencia entre equipos (2026-12-11).** Corrige la lección 10.1.6. El equipo donde el modo agente funcionaba tenía en `.ssh` de Windows un archivo **privado** llamado `id_ed25519` (de otra llave, sin passphrase). Su registro mostraba `publickey from the SSH agent, comment: SSH - id_ed25519 (success)` como primer intento; al apartar el archivo, falló. Sin ese archivo, Gateway recorre el agente en su orden. Suposición no verificada: al existir el archivo con nombre estándar, toma el `.pub` de al lado para priorizar. Con `host add --key` (sin `unbound`) ambos equipos conectan sin ningún archivo privado. La llave del archivo no estaba en Bitwarden; se importó y se borró.
   - **Añadido a T3.5 (aprobado por el usuario, 2026-12-11):** `doctor` avisa de llaves privadas en las carpetas `.ssh`.
   - **`setup` y `doctor` en Windows nativo (2026-12-11):** probados `doctor`, `keys list` y `host list`. Hallazgo: con la política de PowerShell por defecto (`Restricted`) el perfil con `sshb` no se carga; `setup` lo detecta y ofrece `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` con consentimiento; `AllSigned` solo se avisa.
+- **F4 — evidencia del agente con varias cuentas (2026-12-11, app de Bitwarden en Windows, 3 cuentas iniciadas):** con la personal activa el agente ofrece sus 27 llaves; con una cuenta de prueba activa (2 llaves) solo ofrece esas 2, aunque la personal siga desbloqueada; con otra activa (1 llave) ofrece solo esa; con la personal bloqueada ofrece 0. **El agente sirve únicamente las llaves de la cuenta activa.** Una sesión SSH ya establecida no depende del agente: cambiar de cuenta no la corta, pero las conexiones nuevas (reconexión, otra pestaña, `scp`, Gateway) necesitan la llave en ese momento. Decisión del usuario: opción A (perfiles sobre el agente de la app); un agente propio queda como idea futura.
