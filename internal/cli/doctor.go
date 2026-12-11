@@ -103,6 +103,9 @@ func (d *doctorRun) run() {
 	keys := d.checkAgent()
 	if d.plat.Kind() != platform.Windows {
 		d.checkProfile()
+	} else if d.executionPolicy(d.ctx) == "Restricted" {
+		d.problem(findingWarn, "execution-policy", "PowerShell no ejecuta tu perfil (política Restricted)",
+			"sshb no existe porque el perfil no se carga", "en PowerShell: "+allowProfiles+", o ejecuta "+buildinfo.Name+" setup")
 	}
 	d.checkSSHConfig(keys)
 }

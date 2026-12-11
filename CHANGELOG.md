@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Agregado
+
+- En Windows, `setup` detecta que la política `Restricted` de PowerShell impide cargar el perfil (y con él `sshb`) y ofrece cambiarla a `RemoteSigned` para el usuario, solo con su confirmación; `doctor` lo avisa con el comando.
+
 ## [0.3.4] - 2026-12-11
 
 ### Agregado

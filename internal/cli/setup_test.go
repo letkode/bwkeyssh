@@ -40,6 +40,7 @@ type fakeSystem struct {
 	lingerDenied  bool
 	sudoRan       bool
 	bridgeActive  bool
+	policy        string // PowerShell execution policy; RemoteSigned when empty
 }
 
 func (f *fakeSystem) run(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -54,6 +55,14 @@ func (f *fakeSystem) run(_ context.Context, name string, args ...string) ([]byte
 		return []byte("2026.11.1\n"), nil
 	case name == "sudo":
 		f.sudoRan = true
+		return nil, nil
+	case name == "powershell.exe" && strings.Contains(line, "Get-ExecutionPolicy"):
+		if f.policy == "" {
+			return []byte("RemoteSigned\n"), nil
+		}
+		return []byte(f.policy + "\n"), nil
+	case name == "powershell.exe" && strings.Contains(line, "Set-ExecutionPolicy"):
+		f.policy = "RemoteSigned"
 		return nil, nil
 	case name == "powershell.exe" && strings.Contains(line, "Start-Process"):
 		f.agentService = "START_TYPE : 4  DISABLED"
@@ -570,4 +579,41 @@ func TestSetupOffersToDisableTheWindowsAgentService(t *testing.T) {
 	if code := w.run("setup"); code != ui.ExitOK || !strings.Contains(w.out.String(), "deshabilitado") || !exists(w.unitPath()) {
 		t.Fatalf("exit %d:\n%s", code, w.out.String())
 	}
+}
+
+func TestSetupOffersToAllowThePowerShellProfile(t *testing.T) {
+	windows := func(t *testing.T) (*world, *fakeSystem) {
+		w, f := setupWorld(t)
+		w.plat.KindValue = platform.Windows
+		f.psProfile = filepath.Join(w.home, "Documents", "profile.ps1")
+		f.policy = "Restricted"
+		return w, f
+	}
+	t.Run("no consent: tells how", func(t *testing.T) {
+		w, f := windows(t)
+		if code := w.run("setup"); code != ui.ExitOK || f.policy != "Restricted" || !strings.Contains(w.out.String(), allowProfiles) {
+			t.Fatalf("exit %d, policy %q:\n%s", code, f.policy, w.out.String())
+		}
+	})
+	t.Run("--yes is not consent", func(t *testing.T) {
+		w, f := windows(t)
+		if w.run("--yes", "setup"); f.policy != "Restricted" {
+			t.Fatalf("policy changed with --yes: %q", f.policy)
+		}
+	})
+	t.Run("consent changes it", func(t *testing.T) {
+		w, f := windows(t)
+		w.prompt.interactive, w.prompt.confirm = true, true
+		if code := w.run("setup"); code != ui.ExitOK || f.policy != "RemoteSigned" || !strings.Contains(w.out.String(), "RemoteSigned") {
+			t.Fatalf("exit %d, policy %q:\n%s", code, f.policy, w.out.String())
+		}
+	})
+	t.Run("AllSigned is only reported", func(t *testing.T) {
+		w, f := windows(t)
+		f.policy = "AllSigned"
+		w.prompt.interactive, w.prompt.confirm = true, true
+		if w.run("setup"); f.policy != "AllSigned" || !strings.Contains(w.out.String(), "AllSigned") {
+			t.Fatalf("policy %q:\n%s", f.policy, w.out.String())
+		}
+	})
 }

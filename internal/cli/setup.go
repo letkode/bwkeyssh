@@ -279,6 +279,7 @@ func (s *setupRun) socketForProfile() string {
 func (s *setupRun) writeProfiles(bridge bridgeMode) {
 	if s.plat.Kind() == platform.Windows {
 		s.writePowerShellProfiles()
+		s.checkExecutionPolicy()
 		return
 	}
 	name := buildinfo.Name
@@ -352,6 +353,37 @@ func (s *setupRun) writePowerShellProfiles() {
 	}
 	if found == 0 {
 		s.warn("no se encontró el perfil de PowerShell; agrega a tu perfil: %s", body[0])
+	}
+}
+
+// executionPolicy is what Windows PowerShell runs scripts under; its profile,
+// where sshb lives, is a script. Empty when it cannot be read.
+func (a *app) executionPolicy(ctx context.Context) string {
+	out, err := a.runCommand(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "Get-ExecutionPolicy")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// allowProfiles is the command that lets PowerShell run the user's profile.
+const allowProfiles = "Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned"
+
+// checkExecutionPolicy tells, and offers to fix, a policy that stops
+// PowerShell from loading the profile, which leaves sshb undefined.
+func (s *setupRun) checkExecutionPolicy() {
+	switch policy := s.executionPolicy(s.ctx); policy {
+	case "Restricted":
+		if s.consent("PowerShell no ejecuta tu perfil (política Restricted), así que sshb no existiría. ¿Cambiar la política de tu usuario a RemoteSigned? No necesita administrador") {
+			_, err := s.runCommand(s.ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", allowProfiles+" -Force")
+			if err == nil && s.executionPolicy(s.ctx) != "Restricted" {
+				s.ok("política de PowerShell de tu usuario: RemoteSigned (abre una PowerShell nueva)")
+				return
+			}
+		}
+		s.warn("PowerShell no ejecuta tu perfil (política Restricted) y sshb no existirá; en PowerShell: %s", allowProfiles)
+	case "AllSigned":
+		s.warn("la política AllSigned de PowerShell exige firmar tu perfil: sshb no se cargará; usa %s connect", buildinfo.Name)
 	}
 }
 
