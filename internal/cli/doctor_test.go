@@ -11,6 +11,7 @@ import (
 
 	"github.com/letkode/bwkeyssh/internal/agent"
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
+	"github.com/letkode/bwkeyssh/internal/platform"
 	"github.com/letkode/bwkeyssh/internal/ui"
 )
 
@@ -180,5 +181,23 @@ func TestDoctorWarnsAboutPrivateKeysOnDisk(t *testing.T) {
 		if _, err := os.Stat(p); err != nil {
 			t.Fatalf("doctor must not touch the file: %v", err)
 		}
+	}
+}
+
+func TestDoctorReportsAPowerShellPolicyThatBlocksTheProfile(t *testing.T) {
+	w, f := setupWorld(t)
+	w.plat.KindValue = platform.Windows
+	w.probe = func(context.Context, []string) agent.Result {
+		return agent.Result{Status: agent.HasKeys, Keys: make([]agent.Key, 1)}
+	}
+	f.policy = "Restricted"
+	code, bad := doctorFindings(t, w)
+	got, ok := bad["execution-policy"]
+	if !ok || code != ui.ExitOK || !strings.Contains(got.Fix, allowProfiles) {
+		t.Fatalf("exit %d, problems %+v", code, bad)
+	}
+	f.policy = "RemoteSigned"
+	if _, bad = doctorFindings(t, w); bad["execution-policy"].Check != "" {
+		t.Fatalf("a policy that allows the profile was reported: %+v", bad)
 	}
 }

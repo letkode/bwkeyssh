@@ -55,7 +55,7 @@ curl.exe -fL -o "$dir\bwkeyssh.exe" https://github.com/letkode/bwkeyssh/releases
 bwkeyssh setup
 ```
 
-Antes de `setup`: la app de Bitwarden abierta y con el agente SSH activado. Si falta `bw`, `setup` ofrece instalarlo; después ejecuta `bw login`. En Windows y WSL, el servicio `ssh-agent` de Windows debe estar deshabilitado (`setup` te muestra el comando).
+Antes de `setup`: la app de Bitwarden abierta y con el agente SSH activado. Si falta `bw`, `setup` ofrece instalarlo; después ejecuta `bw login`. En Windows y WSL, el servicio `ssh-agent` de Windows debe estar deshabilitado (`setup` te muestra el comando). En Windows, PowerShell no ejecuta tu perfil con su política por defecto (`Restricted`) y la función `sshb` no existiría: `setup` te lo dice y ofrece cambiarla a `RemoteSigned` solo para tu usuario.
 
 Después se actualiza con `bwkeyssh update`.
 
