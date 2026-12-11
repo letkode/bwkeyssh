@@ -6,6 +6,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-11
+
+### Agregado
+
+- `doctor` avisa de las llaves privadas guardadas en `~/.ssh` (en WSL, también en Windows), con o sin passphrase, y cómo llevarlas a Bitwarden. No las modifica.
+
 ## [0.3.3] - 2026-12-11
 
 JetBrains Gateway funciona con un host normal creado con `--key`.
@@ -146,7 +152,8 @@ Primera versión de prueba: base del proyecto (fase F0). Sirve para validar la C
 - Binarios para Windows, Linux y macOS (amd64 y arm64) con `checksums.txt`.
 - Entorno de desarrollo con Docker Compose y CI en Ubuntu, Windows y macOS.
 
-[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/letkode/bwkeyssh/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/letkode/bwkeyssh/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/letkode/bwkeyssh/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/letkode/bwkeyssh/compare/v0.3.0...v0.3.1
