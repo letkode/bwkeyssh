@@ -195,7 +195,7 @@ Reglas de dependencia entre paquetes: `cli` puede usar todos; `vault` puede usar
   - Sin `--key`: usa `keys.default_key`.
   - `--new-key`: crea en Bitwarden una llave Ed25519 nueva para ese host (generada en memoria con `crypto/ed25519`), genera su `.pub` y la usa.
   - `--agent` (para JetBrains Gateway y clientes que no aceptan `.pub` en `IdentityFile`): sin `IdentityFile`; en Windows escribe `IdentityAgent \\.\pipe\openssh-ssh-agent`.
-  - Si `ssh.pubkey_unbound = true` (por defecto): escribe `PubkeyAuthentication unbound`.
+  - Si `ssh.pubkey_unbound = true` (por defecto `false` desde 2026-12-11, ver sección 12): escribe `PubkeyAuthentication unbound`.
   - `--target windows|local|both` (en WSL, por defecto `both` para `--key`, `windows` para `--agent`).
   - Aviso al usar la llave por defecto: da acceso a todos los servidores que la aceptan; sugiere `--new-key` para producción o clientes.
   - Al final muestra el comando para autorizar la llave en el servidor (ver T2.4).
@@ -315,7 +315,7 @@ ppk_version = 3
 cache = true
 
 [ssh]
-pubkey_unbound = true
+pubkey_unbound = false
 
 [agent]
 socket = "auto"
@@ -347,7 +347,7 @@ socket = "auto"
 | Llaves ausentes con Bitwarden abierto | Servicio `ssh-agent` de Windows activo | Comando de PowerShell para deshabilitarlo |
 | `Too many authentication failures` | El cliente ofrece todas las llaves | `bwkeyssh host add --key`, o autorizar la llave por defecto |
 | `Permission denied (publickey)` | Llave no autorizada o usuario incorrecto | `bwkeyssh host authorize` |
-| `agent refused operation` | Falta `PubkeyAuthentication unbound` | `bwkeyssh host add` (reescribe el host) |
+| `agent refused operation` | El agente puede necesitar `PubkeyAuthentication unbound` | `ssh.pubkey_unbound = true` y `bwkeyssh host add` |
 | `No provider available for Unknown key file` | JetBrains con `.pub` en `IdentityFile` | Alias con `bwkeyssh host add --agent` |
 | `ETIMEDOUT` / `Syncing failed` en `bw` | Red de Node en WSL | `NODE_OPTIONS` (lo aplica `bwkeyssh`) |
 
@@ -440,3 +440,4 @@ socket = "auto"
   - **Instalación desde el release público en un segundo equipo (WSL, 2026-12-10):** `setup` descargó y verificó el ejecutable de Windows, instaló el puente y vio 26 llaves; solo faltaba `bw`.
   - **Corrige la sección 9.3 (evidencia, 2026-12-10, Windows real):** `IdentityAgent \\.\pipe\openssh-ssh-agent` en el config hace que `ssh.exe` falle con `get_agent_identities: ssh_get_authentication_socket: No such file or directory` y `Permission denied (publickey)`; con `-o IdentityAgent=//./pipe/openssh-ssh-agent` la misma conexión entra, y sin el bloque también. Causa probable: OpenSSH interpreta `\\` como `\` al leer el config. Ahora se escribe con `/`. Pendiente: confirmar que JetBrains Gateway funciona con esa línea. Gateway con 26 llaves puede dar `Too many authentication failures` (`MaxAuthTries 6`) si no prueba primero la llave del `.pub` estándar.
   - **Gateway reproducido y resuelto en Windows real (2026-12-10), cambiando una cosa cada vez, con 26 llaves en el agente y `MaxAuthTries 6`:** solo `id_ed25519.pub` en `.ssh` → conecta; bloque en `config` o en el archivo incluido → no influye; **con `PubkeyAuthentication unbound` → `Too many authentication failures`**; sin ella → conecta, con la ruta con `\` o con `/`. Los hosts `--agent` ya no la llevan (corrige las secciones 9.3 y T2.2). `id_ed25519` estaba en la posición 10 del agente: Gateway la prueba antes por tener su `.pub` en la ruta estándar, como decía la lección 10.1.6. Sin explicar: en un segundo equipo siguió fallando tras quitar la línea; revisar allí.
+  - **Cambio aprobado por el usuario (2026-12-11): `ssh.pubkey_unbound` pasa a `false`.** Evidencia en el segundo equipo (Gateway 2026.3, 26 llaves): el registro de Gateway muestra que sin `IdentityFile` recorre el agente en su orden y no prioriza `id_ed25519` (posición 10), a diferencia de lo que decía la lección 10.1.6; con `IdentityFile ~/.ssh/id_ed25519.pub` + `IdentitiesOnly yes` y sin `unbound` conecta a la primera; con la línea falla otra vez. Gateway sí acepta un `.pub` en `IdentityFile`, así que `--agent` queda para clientes antiguos. No se reprodujo el `agent refused operation` que motivaba la línea. Sin explicar: por qué en el primer equipo el modo `--agent` sí funciona.

@@ -42,7 +42,8 @@ func newHostAddCmd(a *app) *cobra.Command {
 			"  --key <nombre>  usa esa llave (IdentityFile ~/.ssh/<nombre>.pub + IdentitiesOnly yes)\n" +
 			"  (nada)          usa la llave por defecto (keys.default_key); da acceso a todo lo que la acepte\n" +
 			"  --new-key       crea en Bitwarden una llave Ed25519 nueva con el nombre del alias y la usa\n" +
-			"  --agent         sin IdentityFile, para clientes que no aceptan .pub (JetBrains Gateway); en Windows\n" +
+			"  --agent         sin IdentityFile, solo para clientes que no aceptan un .pub; el servidor puede rechazarlos\n" +
+			"                  si el agente tiene muchas llaves. JetBrains Gateway actual funciona con --key; en Windows\n" +
 			"                  escribe IdentityAgent " + windowsAgentPipe + "\n\n" +
 			"En WSL escribe el config de WSL y el de Windows (--target both, o windows con --agent).\n" +
 			"Volver a ejecutarlo con los mismos datos no cambia nada.",
@@ -64,7 +65,7 @@ func newHostAddCmd(a *app) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&opts.key, "key", "", "nombre de la llave de Bitwarden que usará el host")
 	cmd.Flags().BoolVar(&opts.newKey, "new-key", false, "crea una llave Ed25519 nueva para este host")
-	cmd.Flags().BoolVar(&opts.agent, "agent", false, "sin IdentityFile: el cliente usa el agente (JetBrains Gateway)")
+	cmd.Flags().BoolVar(&opts.agent, "agent", false, "sin IdentityFile: el cliente usa el agente (clientes que no aceptan un .pub)")
 	cmd.Flags().StringVar(&opts.target, "target", "", "dónde escribir en WSL: windows, local o both")
 	cmd.Flags().String("org", "", "organización de la llave nueva (nombre o ID)")
 	cmd.Flags().String("collection", "", "colección de la llave nueva (nombre o ID)")

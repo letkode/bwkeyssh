@@ -110,7 +110,7 @@ ppk_version = 3             # 2 | 3
 cache = true                # guarda la sesión de bw en memoria temporal (nunca en el perfil ni en disco persistente)
 
 [ssh]
-pubkey_unbound = true       # escribe "PubkeyAuthentication unbound" en los hosts administrados
+pubkey_unbound = false      # true: escribe "PubkeyAuthentication unbound" (rompe JetBrains Gateway)
 
 [agent]
 socket = "auto"             # auto = el socket o pipe del agente de cada plataforma
@@ -267,7 +267,8 @@ bwkeyssh host add mi-servidor servidor.ejemplo.com deploy 2222 --key mi-servidor
 # una llave Ed25519 nueva solo para este host (recomendado en producción o con clientes)
 bwkeyssh host add produccion prod.ejemplo.com ubuntu --new-key
 
-# JetBrains Gateway y otros clientes que no aceptan .pub: sin IdentityFile, usan el agente
+# solo para clientes que no aceptan un .pub: sin IdentityFile, usan el agente.
+# JetBrains Gateway (probado con 2026.3) funciona con --key: usa el host de arriba
 bwkeyssh host add mi-servidor-gw servidor.ejemplo.com deploy --agent
 ```
 
@@ -278,7 +279,7 @@ bwkeyssh host add mi-servidor-gw servidor.ejemplo.com deploy --agent
 | `--new-key` | crea la llave con el nombre del alias en Bitwarden, escribe su `.pub` y la usa. Si se repite, reutiliza la que ya existe |
 | `--agent` | sin `IdentityFile`; en Windows añade `IdentityAgent //./pipe/openssh-ssh-agent` (con barras normales: con `\` el `ssh` de Windows no encuentra el agente) |
 
-Con `ssh.pubkey_unbound = true` (valor por defecto) se añade `PubkeyAuthentication unbound`, salvo en los hosts `--agent`: JetBrains Gateway falla con esa línea. Lo que falte (alias, servidor, usuario, puerto) se pregunta en la terminal; sin terminal o con `--no-input`, el alias y el servidor son obligatorios.
+No se escribe `PubkeyAuthentication unbound`: con esa línea JetBrains Gateway ignora la llave indicada y ofrece todas las del agente. Si algún agente responde `agent refused operation`, actívala con `ssh.pubkey_unbound = true` y vuelve a escribir el host. Lo que falte (alias, servidor, usuario, puerto) se pregunta en la terminal; sin terminal o con `--no-input`, el alias y el servidor son obligatorios.
 
 **En WSL** el `ssh` de WSL lee la configuración de WSL y los clientes de Windows la de Windows, así que `--target` elige dónde escribir: `both` (por defecto con llave), `windows` (por defecto con `--agent`) o `local`. Al terminar, el comando muestra cómo autorizar la llave en el servidor.
 
