@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/letkode/bwkeyssh/internal/agent"
+	"github.com/letkode/bwkeyssh/internal/config"
 	"github.com/letkode/bwkeyssh/internal/keys"
 	"github.com/letkode/bwkeyssh/internal/platform"
 	"github.com/letkode/bwkeyssh/internal/ui"
@@ -94,8 +95,11 @@ type world struct {
 	probe      func(ctx context.Context, addresses []string) agent.Result
 	releases   func() (update.Client, error)
 	bwReleases func() update.Client
-	out        bytes.Buffer
-	errOut     bytes.Buffer
+	account    account
+	// interactive drops the --no-input that run adds.
+	interactive bool
+	out         bytes.Buffer
+	errOut      bytes.Buffer
 }
 
 func newWorld(t *testing.T) *world {
@@ -123,6 +127,12 @@ func (w *world) run(args ...string) int {
 	a.platform = func() (platform.Platform, error) { return w.plat, nil }
 	a.prompter = func() ui.Prompter { return w.prompt }
 	a.vaultFactory = func() vault.Vault { return w.vault }
+	a.accountFactory = func(config.Config) account {
+		if w.account == nil {
+			return &fakeAccount{state: "unlocked"}
+		}
+		return w.account
+	}
 	a.clock = func() time.Time { return w.now }
 	a.sshCapture = w.sshCapture
 	a.sshRun = w.sshRun
@@ -138,8 +148,21 @@ func (w *world) run(args ...string) int {
 	}
 	a.executable = func() (string, error) { return w.executable, nil }
 	a.sleep = func(time.Duration) {}
+	if w.interactive {
+		return a.run(args)
+	}
 	return a.run(append([]string{"--no-input"}, args...))
 }
+
+// runInteractive is run as from a terminal: without --no-input.
+func (w *world) runInteractive(args ...string) int {
+	w.t.Helper()
+	w.interactive = true
+	defer func() { w.interactive = false }()
+	return w.run(args...)
+}
+
+func (w *world) configFile() string { return filepath.Join(w.plat.Config, config.FileName) }
 
 func (w *world) addKey(id, name, org, fingerprint, publicKey string) {
 	w.vault.Items = append(w.vault.Items, vault.Item{

@@ -48,6 +48,12 @@ type NewItem struct {
 	CollectionIDs  []string
 }
 
+// Ref is a named object of the vault: an organization or a collection.
+type Ref struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 // Vault is the Bitwarden operations the command needs.
 type Vault interface {
 	// Unlock makes the vault usable, asking for the master password only
@@ -64,6 +70,8 @@ type Vault interface {
 	ResolveOrganization(ctx context.Context, nameOrID string) (string, error)
 	// ResolveCollection turns a collection name or ID into its ID.
 	ResolveCollection(ctx context.Context, organizationID, nameOrID string) (string, error)
+	ListOrganizations(ctx context.Context) ([]Ref, error)
+	ListCollections(ctx context.Context, organizationID string) ([]Ref, error)
 	// Lock locks the vault and forgets the cached session.
 	Lock(ctx context.Context) error
 }
