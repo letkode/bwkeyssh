@@ -52,6 +52,10 @@ func (a *app) newBW(cfg config.Config, plat platform.Platform, prompt ui.Prompte
 		return a.vaultFactory()
 	}
 	bw := &vault.BW{}
+	profile := otherProfile(cfg)
+	if profile != "" {
+		bw.AppData = profileBWDir(plat, profile)
+	}
 	if prompt.Interactive() {
 		bw.Password = func() ([]byte, error) {
 			secret, err := prompt.Password(ui.Question{Title: "Contraseña maestra de Bitwarden"})
@@ -63,6 +67,9 @@ func (a *app) newBW(cfg config.Config, plat platform.Platform, prompt ui.Prompte
 	}
 	if cfg.Session.Cache {
 		if dir, err := plat.CacheDir(); err == nil {
+			if profile != "" {
+				dir = profileCacheDir(dir, profile)
+			}
 			bw.Store = vault.FileStore{Dir: dir}
 		}
 	}

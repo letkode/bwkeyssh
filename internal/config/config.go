@@ -34,6 +34,9 @@ type Config struct {
 	Profile   ProfileSettings `toml:"profile" json:"profile"`
 	// Profiles are the accounts besides the default one (see profiles.go).
 	Profiles map[string]Profile `toml:"profiles" json:"profiles,omitempty"`
+	// ActiveProfile is the profile applied to this configuration; empty (or
+	// DefaultProfile) is the default account.
+	ActiveProfile string `toml:"-" json:"-"`
 }
 
 // Bitwarden holds the vault settings.
