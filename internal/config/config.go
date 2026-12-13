@@ -25,12 +25,15 @@ const FileName = "config.toml"
 
 // Config is the configuration of the command (PLAN.md, section 9.5).
 type Config struct {
-	Bitwarden Bitwarden `toml:"bitwarden" json:"bitwarden"`
-	Keys      Keys      `toml:"keys" json:"keys"`
-	Export    Export    `toml:"export" json:"export"`
-	Session   Session   `toml:"session" json:"session"`
-	SSH       SSH       `toml:"ssh" json:"ssh"`
-	Agent     Agent     `toml:"agent" json:"agent"`
+	Bitwarden Bitwarden       `toml:"bitwarden" json:"bitwarden"`
+	Keys      Keys            `toml:"keys" json:"keys"`
+	Export    Export          `toml:"export" json:"export"`
+	Session   Session         `toml:"session" json:"session"`
+	SSH       SSH             `toml:"ssh" json:"ssh"`
+	Agent     Agent           `toml:"agent" json:"agent"`
+	Profile   ProfileSettings `toml:"profile" json:"profile"`
+	// Profiles are the accounts besides the default one (see profiles.go).
+	Profiles map[string]Profile `toml:"profiles" json:"profiles,omitempty"`
 }
 
 // Bitwarden holds the vault settings.
@@ -82,6 +85,9 @@ func Defaults() Config {
 	}
 }
 
+// scopes are the values of bitwarden.scope.
+var scopes = []string{"personal", "org", "all"}
+
 // Source tells where an effective value came from.
 type Source string
 
@@ -115,6 +121,9 @@ type Options struct {
 	Getenv func(string) string
 	// Flags are the values given on the command line.
 	Flags []Override
+	// Profile is the profile named on the command line; empty selects the
+	// one of the environment or the file.
+	Profile string
 }
 
 // Loaded is the effective configuration and the origin of every key.
@@ -123,6 +132,8 @@ type Loaded struct {
 	Path       string
 	FileExists bool
 	Origins    map[string]Origin
+	// Profile is the active profile, already applied to Config.
+	Profile string
 }
 
 // ParseError reports an invalid configuration file.
@@ -219,6 +230,9 @@ func Load(opts Options) (*Loaded, error) {
 	if err := l.loadFile(fields); err != nil {
 		return nil, err
 	}
+	if err := l.selectProfile(opts.Profile, getenv); err != nil {
+		return nil, err
+	}
 
 	for _, f := range fields {
 		name := EnvVar(f.key)
@@ -294,6 +308,9 @@ func (l *Loaded) loadFile(fields []leaf) error {
 		return &UnknownKeyError{Key: undecoded[0].String(), Origin: Origin{Source: SourceFile, Detail: l.Path}}
 	}
 	l.Config = fromFile
+	if err := l.prepareProfiles(md.IsDefined); err != nil {
+		return err
+	}
 	for _, f := range fields {
 		if md.IsDefined(strings.Split(f.key, ".")...) {
 			l.Origins[f.key] = Origin{Source: SourceFile, Detail: l.Path}
@@ -341,7 +358,7 @@ func (l *Loaded) validate() error {
 		value   string
 		allowed []string
 	}{
-		{"bitwarden.scope", c.Bitwarden.Scope, []string{"personal", "org", "all"}},
+		{"bitwarden.scope", c.Bitwarden.Scope, scopes},
 		{"export.format", c.Export.Format, []string{"openssh", "pem", "ppk"}},
 		{"export.ppk_version", strconv.Itoa(c.Export.PPKVersion), []string{"2", "3"}},
 	}
@@ -377,6 +394,11 @@ func leaves(cfg reflect.Value) []leaf {
 		section := t.Field(i).Tag.Get("toml")
 		sv := cfg.Field(i)
 		st := sv.Type()
+		// The profile selection and the profiles are not plain keys: see
+		// profiles.go.
+		if st.Kind() != reflect.Struct || section == "profile" {
+			continue
+		}
 		for j := range st.NumField() {
 			out = append(out, leaf{key: section + "." + st.Field(j).Tag.Get("toml"), value: sv.Field(j)})
 		}

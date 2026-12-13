@@ -153,6 +153,24 @@ Cada clave tiene su variable: `BWKEYSSH_<SECCIÓN>_<CLAVE>` en mayúsculas.
 | `BWKEYSSH_CONFIG` | ruta del archivo de configuración |
 | `BWKEYSSH_NO_SESSION_CACHE=1` | fuerza `session.cache = false` |
 
+### Varias cuentas (perfiles)
+
+La cuenta que ya usas es el perfil `personal` (`[bitwarden]`). Cada cuenta adicional es un bloque `[profiles.<nombre>]`, con las mismas claves de `[bitwarden]` y `default_key`. Un perfil no hereda nada de `[bitwarden]`: lo que no escribas toma el valor por defecto.
+
+```toml
+[profiles.empresa-a]
+server       = "https://vault.empresa-a.example"  # vacío = bitwarden.com
+scope        = "org"
+organization = "Empresa A"
+collection   = "Servidores"
+default_key  = "empresa-a"
+
+[profile]
+default = "personal"
+```
+
+El perfil se elige con `--profile <nombre>`, con `BWKEYSSH_PROFILE` o con `profile.default`, en ese orden.
+
 ### Precedencia
 
 De mayor a menor: **opciones de la línea de comandos > variables de entorno > archivo > valores por defecto**. `bwkeyssh config show` indica el origen de cada valor:

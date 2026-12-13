@@ -25,10 +25,27 @@ var (
 // before changing it. It reports whether the file changed (writing the
 // value it already has is a no-op).
 func SetKey(path, key, value string, now time.Time) (bool, error) {
-	section, name, ok := strings.Cut(key, ".")
-	if !ok || section == "" || name == "" {
+	at := strings.LastIndex(key, ".") // "profiles.acme.server" is in [profiles.acme]
+	if at <= 0 || at == len(key)-1 {
 		return false, fmt.Errorf("invalid config key %q", key)
 	}
+	section, name := key[:at], key[at+1:]
+	return edit(path, now, func(lines []string) []string {
+		return setLine(lines, section, name, quoteTOML(value))
+	})
+}
+
+// RemoveSection deletes [section] with its keys, editing the file as SetKey
+// does. It reports whether the file changed.
+func RemoveSection(path, section string, now time.Time) (bool, error) {
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return edit(path, now, func(lines []string) []string { return removeSection(lines, section) })
+}
+
+// edit rewrites the lines of the config file with change.
+func edit(path string, now time.Time, change func([]string) []string) (bool, error) {
 	data, err := os.ReadFile(path) //nolint:gosec // the user's config file
 	exists := err == nil
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -51,9 +68,11 @@ func SetKey(path, key, value string, now time.Time) (bool, error) {
 		lines = lines[:n-1] // the final line end
 	}
 
-	quoted := quoteTOML(value)
-	lines = setLine(lines, section, name, quoted)
-	out := bom + strings.Join(lines, eol) + eol
+	lines = change(lines)
+	out := bom
+	if len(lines) > 0 {
+		out += strings.Join(lines, eol) + eol
+	}
 
 	if exists && out == string(data) {
 		return false, nil
@@ -74,6 +93,34 @@ func SetKey(path, key, value string, now time.Time) (bool, error) {
 		return false, err
 	}
 	return true, nil
+}
+
+// removeSection drops the header of section and the lines that follow it, up
+// to the next header, with the blank line that separated it.
+func removeSection(lines []string, section string) []string {
+	start, end := -1, len(lines)
+	for i, l := range lines {
+		m := sectionRe.FindStringSubmatch(l)
+		if m == nil {
+			continue
+		}
+		if start >= 0 {
+			end = i
+			break
+		}
+		if strings.TrimSpace(m[1]) == section {
+			start = i
+		}
+	}
+	if start < 0 {
+		return lines
+	}
+	if end == len(lines) {
+		for start > 0 && strings.TrimSpace(lines[start-1]) == "" {
+			start--
+		}
+	}
+	return append(lines[:start:start], lines[end:]...)
 }
 
 // setLine replaces, inserts or appends `name = quoted` inside [section].

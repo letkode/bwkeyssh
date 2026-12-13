@@ -28,6 +28,7 @@ type GlobalOptions struct {
 	JSON       bool
 	Verbose    bool
 	Yes        bool
+	Profile    string
 }
 
 // app carries the global options, the process streams and the system
@@ -108,6 +109,7 @@ func newRootCmd(a *app) *cobra.Command {
 
 	pf := root.PersistentFlags()
 	pf.StringVar(&a.opts.ConfigPath, "config", "", "ruta del archivo de configuración")
+	pf.StringVar(&a.opts.Profile, "profile", "", "perfil (cuenta de Bitwarden) a usar")
 	pf.BoolVar(&a.opts.NoInput, "no-input", false, "nunca pregunta; falla si falta un dato")
 	pf.BoolVar(&a.opts.JSON, "json", false, "salida en JSON (en los comandos que lo admiten)")
 	pf.BoolVarP(&a.opts.Verbose, "verbose", "v", false, "muestra más detalle")
