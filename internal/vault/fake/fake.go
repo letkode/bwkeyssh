@@ -27,7 +27,7 @@ type Vault struct {
 	FailSyncOnCall int
 
 	// Errors to return from the matching call.
-	UnlockErr, SyncErr, CreateErr, UpdateErr error
+	UnlockErr, SyncErr, CreateErr, UpdateErr, LockErr error
 
 	// Calls lists the called methods in order ("Sync", "Create:<name>", ...).
 	Calls []string
@@ -176,5 +176,5 @@ func refs(byName map[string]string) []vault.Ref {
 // Lock implements vault.Vault.
 func (v *Vault) Lock(context.Context) error {
 	v.record("Lock")
-	return nil
+	return v.LockErr
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
 	"github.com/letkode/bwkeyssh/internal/config"
+	"github.com/letkode/bwkeyssh/internal/vault"
 )
 
 func newLockCmd(a *app) *cobra.Command {
@@ -42,7 +43,13 @@ func newLockCmd(a *app) *cobra.Command {
 			for _, cfg := range configs {
 				// Lock never asks for anything: it only needs the cache and bw.
 				v := a.newBW(cfg, plat, a.askPrompter())
-				if err := v.Lock(cmd.Context()); err != nil {
+				err := v.Lock(cmd.Context())
+				// Locking everything: an account that never signed in has
+				// nothing to lock.
+				if errors.Is(err, vault.ErrNotLoggedIn) && len(configs) > 1 {
+					continue
+				}
+				if err != nil {
 					failed = errors.Join(failed, fmt.Errorf("perfil %s: %w", cfg.ActiveProfile, err))
 				}
 			}
