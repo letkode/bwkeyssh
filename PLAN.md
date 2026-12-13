@@ -237,7 +237,7 @@ Requisitos del usuario: número de perfiles abierto; al crear uno se pide un ide
 - [x] **T4.4 `keys` y `host` con perfil.** Los comandos respetan el perfil. Los hosts de un perfil no personal van en `~/.ssh/bwkeyssh/hosts.<nombre>.conf` y sus `.pub` en `~/.ssh/bwkeyssh/<nombre>/`; el bloque `Include` pasa a cubrir todos los `hosts*.conf` (el archivo del perfil `personal` no cambia de sitio). Cada host guarda su perfil. `host add --multiplex` (opcional, apagado por defecto) añade `ControlMaster auto`/`ControlPersist` para reutilizar la conexión mientras se cambia de cuenta.
 - [x] **T4.5 `connect` y `doctor` conscientes del perfil.** Si la llave del host no está en el agente, `connect` y `doctor` dicen qué cuenta activar en la app (y no un `Permission denied` sin explicación). `doctor` revisa cada perfil (sesión de `bw`, servidor, `.pub` de sus hosts).
 - [x] **T4.6 `uninstall --profile <nombre>`.** Quita solo los hosts, `.pub`, caché de sesión y datos de `bw` de ese perfil (con confirmación). Sin `--profile`, el comportamiento actual (todo). No toca Bitwarden.
-- [ ] **T4.7 Documentación.** README (perfiles, límite de la cuenta activa, `ControlMaster`), CHANGELOG, esta sección 12.
+- [x] **T4.7 Documentación.** README (perfiles, límite de la cuenta activa, `ControlMaster`), CHANGELOG, esta sección 12.
 - [ ] **T4.8 Prueba real** con la cuenta personal y una de prueba o de empresa: crear el perfil, importar o crear una llave, `host add`, conectar con cada cuenta activa y comprobar el aviso cuando es la otra; `uninstall --profile`.
 
 **Fin de F4:** detenerse y resumir. Criterio global: con dos perfiles, cada host conecta cuando su cuenta está activa en la app y explica qué activar cuando no; el perfil `personal` de una instalación existente funciona sin cambios; `uninstall --profile X` deja intacto el resto.
@@ -336,6 +336,18 @@ pubkey_unbound = false
 
 [agent]
 socket = "auto"
+
+# Otras cuentas (F4): mismas claves que [bitwarden], más default_key.
+# [bitwarden] es el perfil "personal"; un perfil no hereda nada de él.
+[profiles.empresa-a]
+server       = ""
+scope        = "all"
+organization = ""
+collection   = ""
+default_key  = ""           # vacío = keys.default_key
+
+[profile]
+default = "personal"
 ```
 
 ---
@@ -462,3 +474,7 @@ socket = "auto"
   - **Añadido a T3.5 (aprobado por el usuario, 2026-12-11):** `doctor` avisa de llaves privadas en las carpetas `.ssh`.
   - **`setup` y `doctor` en Windows nativo (2026-12-11):** probados `doctor`, `keys list` y `host list`. Hallazgo: con la política de PowerShell por defecto (`Restricted`) el perfil con `sshb` no se carga; `setup` lo detecta y ofrece `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` con consentimiento; `AllSigned` solo se avisa.
 - **F4 — evidencia del agente con varias cuentas (2026-12-11, app de Bitwarden en Windows, 3 cuentas iniciadas):** con la personal activa el agente ofrece sus 27 llaves; con una cuenta de prueba activa (2 llaves) solo ofrece esas 2, aunque la personal siga desbloqueada; con otra activa (1 llave) ofrece solo esa; con la personal bloqueada ofrece 0. **El agente sirve únicamente las llaves de la cuenta activa.** Una sesión SSH ya establecida no depende del agente: cambiar de cuenta no la corta, pero las conexiones nuevas (reconexión, otra pestaña, `scp`, Gateway) necesitan la llave en ese momento. Decisión del usuario: opción A (perfiles sobre el agente de la app); un agente propio queda como idea futura.
+- **F4 — decisiones de implementación (2026-12-13):** el perfil activo sustituye a `[bitwarden]` y `keys.default_key` al cargar la configuración, así que los comandos existentes lo respetan sin cambios; variables y opciones siguen teniendo prioridad. `personal` conserva la carpeta de `bw`, la caché de sesión, `hosts.conf` y los `.pub` de siempre: quien no crea perfiles no ve ningún cambio. El segundo `Include` (`hosts.*.conf`) solo se escribe si hay perfiles. `profile rm` y `uninstall --profile` son la misma operación.
+- **F4 — `bw` real 2026.11.2 (Linux arm64, sin cuenta, 2026-12-13):** `bw login --raw` escribe las preguntas en stderr y deja stdout vacío; `bw config server` funciona con `BW_NOINTERACTION` en una carpeta propia (`BITWARDENCLI_APPDATA_DIR`). **No probado:** un inicio de sesión completo (con segundo factor), ni en Windows.
+- **F4 — sin probar:** JetBrains Gateway con el `Include` de `hosts.*.conf` o con un `IdentityFile` en `~/.ssh/bwkeyssh/<perfil>/`; `ControlMaster` contra un servidor real.
+- **`setup` en Windows nativo, equipo 2 (2026-12-13):** el usuario confirmó `setup`, `doctor` y `sshb` funcionando con la v0.3.5.
