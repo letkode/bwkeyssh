@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Agregado
+
+- Perfiles para varias cuentas de Bitwarden: `[profiles.<nombre>]` en la configuración, elegidos con `--profile`, `BWKEYSSH_PROFILE` o `profile.default`. La cuenta actual es el perfil `personal`, sin cambios.
+
 ## [0.3.5] - 2026-12-13
 
 `sshb` en Windows cuando PowerShell no deja cargar el perfil.

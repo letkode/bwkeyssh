@@ -89,11 +89,29 @@ func (a *app) loadConfig(flags []config.Override) (*config.Loaded, error) {
 	if err != nil {
 		return nil, err
 	}
-	l, err := config.Load(config.Options{Path: path, Getenv: a.getenv, Flags: flags})
+	l, err := config.Load(config.Options{Path: path, Getenv: a.getenv, Flags: flags, Profile: a.opts.Profile})
 	if err != nil {
-		return nil, configUserError(err)
+		return nil, a.profileError(configUserError(err), err)
 	}
 	return l, nil
+}
+
+// profileError explains a profile that does not exist; other errors keep the
+// message already built.
+func (a *app) profileError(fallback, err error) error {
+	var unknown *config.UnknownProfileError
+	if !errors.As(err, &unknown) {
+		return fallback
+	}
+	code := ui.ExitError
+	if a.opts.Profile != "" {
+		code = ui.ExitUsage
+	}
+	return &ui.UserError{
+		Msg:  fmt.Sprintf("no hay un perfil llamado %q", unknown.Name),
+		Hint: "perfiles: " + strings.Join(unknown.Known, ", "),
+		Code: code, Err: err,
+	}
 }
 
 func configUserError(err error) error {
@@ -162,7 +180,7 @@ func writeConfigText(w io.Writer, l *config.Loaded) error {
 	if !l.FileExists {
 		state = " (no existe: se usan los valores por defecto)"
 	}
-	if _, err := fmt.Fprintf(w, "Archivo: %s%s\n\n", l.Path, state); err != nil {
+	if _, err := fmt.Fprintf(w, "Archivo: %s%s\nPerfil: %s\n\n", l.Path, state, l.Profile); err != nil {
 		return err
 	}
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
@@ -205,7 +223,7 @@ func writeConfigJSON(w io.Writer, l *config.Loaded) error {
 		o := l.Origins[key]
 		values = append(values, configValueJSON{Key: key, Value: v, Source: string(o.Source), Detail: o.Detail})
 	}
-	return writeJSON(w, map[string]any{"path": l.Path, "exists": l.FileExists, "values": values})
+	return writeJSON(w, map[string]any{"path": l.Path, "exists": l.FileExists, "profile": l.Profile, "values": values})
 }
 
 func writeJSON(w io.Writer, v any) error {
