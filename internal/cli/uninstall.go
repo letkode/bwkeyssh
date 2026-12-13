@@ -34,10 +34,20 @@ func newUninstallCmd(a *app) *cobra.Command {
 		Long: "Detiene y elimina el puente y su socket, quita los bloques marcados de los perfiles y de ~/.ssh/config (con\n" +
 			"respaldo .bak-<fecha>) y borra el ejecutable de Windows. Pregunta antes de borrar los hosts administrados\n" +
 			"(sin terminal los conserva, salvo --remove-hosts). No toca Bitwarden, ni este programa, ni su configuración.\n" +
-			"Con --purge borra además los .pub que escribió y la sesión guardada.",
+			"Con --purge borra además los .pub que escribió, la sesión guardada y el inicio de sesión de bw de los perfiles.\n" +
+			"Con --profile <nombre> quita solo lo de ese perfil, igual que profile rm.",
 		Example: "  " + name + " uninstall\n  " + name + " uninstall --purge --remove-hosts",
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			// --profile removes only that account; the environment and the
+			// default profile never narrow an uninstall.
+			if a.opts.Profile != "" {
+				ctx := cmd.Context()
+				if ctx == nil {
+					ctx = context.Background()
+				}
+				return a.removeProfile(ctx, a.opts.Profile, opts.removeHosts)
+			}
 			// setup and uninstall work on the default account and on every
 			// profile, never on just the selected one.
 			l, err := a.loadProfiles()
@@ -79,7 +89,13 @@ func (s *setupRun) uninstall(opts uninstallOptions) {
 	for _, t := range targets {
 		s.removeBlock(ed, t.configPath())
 	}
-	s.removeHostFiles(targets, opts.removeHosts)
+	var every []sshTarget
+	for _, t := range targets {
+		for _, name := range s.cfg.ProfileNames() {
+			every = append(every, t.inProfile(name))
+		}
+	}
+	s.removeHostFiles(every, opts.removeHosts)
 	if s.plat.Kind() == platform.WSL {
 		s.removeWindowsBinary()
 	}
@@ -229,5 +245,8 @@ func (s *setupRun) purge() {
 		} else {
 			s.ok("sesión guardada borrada")
 		}
+	}
+	for _, name := range s.cfg.ProfileNames()[1:] {
+		s.removeProfileData(name)
 	}
 }
