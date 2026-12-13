@@ -4,6 +4,8 @@ package fake
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/letkode/bwkeyssh/internal/vault"
@@ -150,6 +152,25 @@ func (v *Vault) ResolveCollection(_ context.Context, organizationID, nameOrID st
 		}
 	}
 	return "", fmt.Errorf("%w: collection %q", vault.ErrNotFound, nameOrID)
+}
+
+// ListOrganizations implements vault.Vault.
+func (v *Vault) ListOrganizations(context.Context) ([]vault.Ref, error) {
+	return refs(v.Organizations), nil
+}
+
+// ListCollections implements vault.Vault.
+func (v *Vault) ListCollections(_ context.Context, organizationID string) ([]vault.Ref, error) {
+	return refs(v.Collections[organizationID]), nil
+}
+
+// refs turns a name-to-ID map into a list sorted by name.
+func refs(byName map[string]string) []vault.Ref {
+	out := make([]vault.Ref, 0, len(byName))
+	for _, name := range slices.Sorted(maps.Keys(byName)) {
+		out = append(out, vault.Ref{ID: byName[name], Name: name})
+	}
+	return out
 }
 
 // Lock implements vault.Vault.

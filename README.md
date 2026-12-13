@@ -173,6 +173,18 @@ El perfil se elige con `--profile <nombre>`, con `BWKEYSSH_PROFILE` o con `profi
 
 Cada perfil adicional tiene su propio inicio de sesión de `bw` (en `profiles/<nombre>/bw`, junto a la configuración) y su propia sesión guardada; `personal` sigue usando la carpeta de siempre de `bw`, así que no tienes que volver a iniciar sesión. `lock` bloquea todos los perfiles (con `--profile`, solo ese).
 
+**Crear un perfil** (inicia sesión con `bw` y deja elegir organización y colección de una lista; ambas son opcionales):
+
+```bash
+bwkeyssh profile add empresa-a
+bwkeyssh profile list                 # * marca el que se usa por defecto
+bwkeyssh profile show empresa-a
+bwkeyssh profile use empresa-a        # cambia el predeterminado
+bwkeyssh --profile empresa-a keys list
+```
+
+Sin terminal se crea con opciones (`--server`, `--org`, `--collection`, `--scope`, `--default-key`, `--no-login`) y se inicia sesión después con `bwkeyssh profile login empresa-a`.
+
 ### Precedencia
 
 De mayor a menor: **opciones de la línea de comandos > variables de entorno > archivo > valores por defecto**. `bwkeyssh config show` indica el origen de cada valor:

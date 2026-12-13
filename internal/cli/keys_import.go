@@ -202,7 +202,23 @@ func (a *app) importTarget(ctx context.Context, v vault.Vault, cfg config.Config
 	}
 	t.orgID = id
 	if cfg.Bitwarden.Collection == "" {
-		return t, ui.UsageError("indícala con --collection", "las llaves de una organización necesitan una colección")
+		prompt := a.askPrompter()
+		if !prompt.Interactive() {
+			return t, ui.UsageError("indícala con --collection", "las llaves de una organización necesitan una colección")
+		}
+		colls, err := v.ListCollections(ctx, id)
+		if err != nil {
+			return t, vaultUserError(err)
+		}
+		if len(colls) == 0 {
+			return t, &ui.UserError{Msg: "la organización no tiene ninguna colección que puedas usar", Code: ui.ExitError}
+		}
+		coll, err := pickRef(prompt, ui.Question{Title: titleCollection, Flag: "--collection"}, "", colls)
+		if err != nil {
+			return t, err
+		}
+		t.collectionID = coll.ID
+		return t, nil
 	}
 	if t.collectionID, err = v.ResolveCollection(ctx, id, cfg.Bitwarden.Collection); err != nil {
 		return t, vaultNotFound(err, "colección")

@@ -10,6 +10,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 - Perfiles para varias cuentas de Bitwarden: `[profiles.<nombre>]` en la configuración, elegidos con `--profile`, `BWKEYSSH_PROFILE` o `profile.default`. La cuenta actual es el perfil `personal`, sin cambios.
 - Cada perfil adicional usa su propio inicio de sesión de `bw`, su servidor y su sesión guardada. `lock` bloquea todos los perfiles.
+- Comando `profile` (`add`, `list`, `show`, `login`, `use`): al crear un perfil se elige el servidor y, de una lista, la organización y la colección. Al crear o importar una llave de una organización sin colección indicada, en una terminal se elige de la lista.
 
 ## [0.3.5] - 2026-12-13
 

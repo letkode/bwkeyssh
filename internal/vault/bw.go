@@ -507,13 +507,8 @@ func (b *BW) UpdateNotes(ctx context.Context, id, notes string) error {
 	})
 }
 
-type namedRef struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
 // resolve finds the reference whose ID or name matches (names ignore case).
-func resolve(list []namedRef, nameOrID, what string) (string, error) {
+func resolve(list []Ref, nameOrID, what string) (string, error) {
 	var found []string
 	for _, r := range list {
 		if r.ID == nameOrID {
@@ -533,22 +528,32 @@ func resolve(list []namedRef, nameOrID, what string) (string, error) {
 	}
 }
 
-func (b *BW) listRefs(ctx context.Context, args ...string) ([]namedRef, error) {
+func (b *BW) listRefs(ctx context.Context, args ...string) ([]Ref, error) {
 	out, err := b.run(ctx, nil, nil, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer clear(out)
-	var refs []namedRef
+	var refs []Ref
 	if err := json.Unmarshal(out, &refs); err != nil {
 		return nil, fmt.Errorf("bw %s: unexpected output", args[0])
 	}
 	return refs, nil
 }
 
+// ListOrganizations returns the organizations of the account.
+func (b *BW) ListOrganizations(ctx context.Context) ([]Ref, error) {
+	return b.listRefs(ctx, "list", "organizations")
+}
+
+// ListCollections returns the collections of an organization.
+func (b *BW) ListCollections(ctx context.Context, organizationID string) ([]Ref, error) {
+	return b.listRefs(ctx, "list", "org-collections", "--organizationid", organizationID)
+}
+
 // ResolveOrganization turns an organization name or ID into its ID.
 func (b *BW) ResolveOrganization(ctx context.Context, nameOrID string) (string, error) {
-	refs, err := b.listRefs(ctx, "list", "organizations")
+	refs, err := b.ListOrganizations(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -557,7 +562,7 @@ func (b *BW) ResolveOrganization(ctx context.Context, nameOrID string) (string, 
 
 // ResolveCollection turns a collection name or ID into its ID.
 func (b *BW) ResolveCollection(ctx context.Context, organizationID, nameOrID string) (string, error) {
-	refs, err := b.listRefs(ctx, "list", "org-collections", "--organizationid", organizationID)
+	refs, err := b.ListCollections(ctx, organizationID)
 	if err != nil {
 		return "", err
 	}
