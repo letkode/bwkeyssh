@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -49,6 +50,7 @@ type doctorRun struct {
 	plat     platform.Platform
 	findings []finding
 	noAgent  bool
+	agent    agent.Result
 }
 
 func (d *doctorRun) ok(check, format string, args ...any) {
@@ -75,7 +77,9 @@ func newDoctorCmd(a *app) *cobra.Command {
 		Example: "  " + name + " doctor\n  " + name + " doctor --json",
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			l, err := a.loadConfig(nil)
+			// The general checks are those of the default account; each
+			// profile is checked on its own afterwards.
+			l, err := a.loadProfiles()
 			if err != nil {
 				return err
 			}
@@ -108,6 +112,7 @@ func (d *doctorRun) run() {
 			"sshb no existe porque el perfil no se carga", "en PowerShell: "+allowProfiles+", o ejecuta "+buildinfo.Name+" setup")
 	}
 	d.checkSSHConfig(keys)
+	d.checkProfiles()
 }
 
 func (d *doctorRun) report() error {
@@ -234,6 +239,7 @@ func (d *doctorRun) checkLegacy() {
 func (d *doctorRun) checkAgent() int {
 	kind := d.plat.Kind()
 	r := d.probeAgent(d.ctx, agent.Candidates(kind, d.plat.HomeDir(), d.cfg.Agent.Socket, d.getenv("SSH_AUTH_SOCK")))
+	d.agent = r
 	switch r.Status {
 	case agent.HasKeys:
 		d.ok("agent", "el agente ofrece %d llave(s)", len(r.Keys))
@@ -278,9 +284,13 @@ func (d *doctorRun) checkSSHConfig(agentKeys int) {
 	}
 	def := d.cfg.Keys.DefaultKey
 	for _, t := range targets {
-		if _, ok, err := profile.Block(t.configPath(), buildinfo.Name); err != nil || !ok {
+		block, ok, err := profile.Block(t.configPath(), buildinfo.Name)
+		switch {
+		case err != nil || !ok:
 			d.problem(findingWarn, "include", t.configPath()+" no incluye los hosts administrados", "falta el Include", buildinfo.Name+" setup")
-		} else {
+		case len(d.cfg.Profiles) > 0 && !strings.Contains(strings.Join(block, "\n"), sshconfig.ProfileIncludeTarget()):
+			d.problem(findingWarn, "include", t.configPath()+" no incluye los hosts de los perfiles", "el Include es anterior a los perfiles", buildinfo.Name+" setup")
+		default:
 			d.ok("include", "%s incluye los hosts administrados", t.configPath())
 		}
 		defPub := filepath.Join(t.sshDir, def+".pub")
@@ -350,9 +360,9 @@ func (d *doctorRun) checkHosts(t sshTarget, agentKeys int) {
 		who := h.Alias + " (" + t.label + ")"
 		if h.IdentityFile != "" {
 			key := keyOf(h.IdentityFile)
-			if _, err := os.Stat(filepath.Join(t.sshDir, key+".pub")); err != nil {
+			if _, err := os.Stat(identityPath(t.sshDir, h.IdentityFile)); err != nil {
 				d.problem(findingError, "host-pub", "el host "+who+" usa la llave "+key+" y falta su .pub",
-					"ssh no puede elegirla en el agente", buildinfo.Name+" keys pub "+key)
+					"ssh no puede elegirla en el agente", buildinfo.Name+" keys pub "+key+profileFlag(t.profile))
 			}
 		} else if agentKeys > maxOfferedKeys {
 			d.problem(findingWarn, "host-agent", fmt.Sprintf("el host %s no fija una llave y el agente tiene %d", who, agentKeys),
@@ -360,21 +370,91 @@ func (d *doctorRun) checkHosts(t sshTarget, agentKeys int) {
 		}
 		if h.Managed && h.IdentityFile != "" && h.PubkeyUnbound && !d.cfg.SSH.PubkeyUnbound {
 			d.problem(findingWarn, "unbound", "el host "+who+" tiene PubkeyAuthentication unbound",
-				"JetBrains Gateway falla con Too many authentication failures (Socket closed)", rewriteHost(h)+" (reescribe el host)")
+				"JetBrains Gateway falla con Too many authentication failures (Socket closed)", rewriteHost(h)+profileFlag(t.profile)+" (reescribe el host)")
 		}
 		if h.Managed && strings.HasPrefix(h.IdentityAgent, `\`) {
 			d.problem(findingError, "agent-path", "el host "+who+" tiene la ruta del agente con \\ y ssh de Windows no la entiende",
-				"ssh no llega al agente: Permission denied (publickey)", rewriteHost(h)+" (reescribe el host)")
+				"ssh no llega al agente: Permission denied (publickey)", rewriteHost(h)+profileFlag(t.profile)+" (reescribe el host)")
 		}
 		if h.Managed && h.IdentityFile == "" && h.PubkeyUnbound {
 			d.problem(findingError, "agent-unbound", "el host "+who+" es de agente y tiene PubkeyAuthentication unbound",
-				"JetBrains Gateway falla con Too many authentication failures (Socket closed)", rewriteHost(h)+" (reescribe el host)")
+				"JetBrains Gateway falla con Too many authentication failures (Socket closed)", rewriteHost(h)+profileFlag(t.profile)+" (reescribe el host)")
 		}
 		if h.Managed && h.IdentityFile != "" && d.cfg.SSH.PubkeyUnbound && !h.PubkeyUnbound {
 			d.problem(findingWarn, "pubkey-unbound", "el host "+who+" no tiene PubkeyAuthentication unbound",
-				"el agente puede responder agent refused operation", rewriteHost(h)+" (reescribe el host)")
+				"el agente puede responder agent refused operation", rewriteHost(h)+profileFlag(t.profile)+" (reescribe el host)")
 		}
 	}
+}
+
+// checkProfiles checks the accounts besides the default one: their bw
+// session, their hosts and whether the agent holds the keys those need.
+func (d *doctorRun) checkProfiles() {
+	if len(d.cfg.Profiles) == 0 {
+		return
+	}
+	targets, err := d.hostTargets(d.ctx, d.plat, "", "both")
+	if err != nil {
+		return // already reported by checkSSHConfig
+	}
+	for _, name := range d.cfg.ProfileNames() {
+		if name != config.DefaultProfile {
+			d.checkProfileSession(name)
+			for _, t := range targets {
+				d.checkHosts(t.inProfile(name), len(d.agent.Keys))
+			}
+		}
+		if d.agent.Status != agent.NoAgent {
+			d.checkProfileAccount(name, targets)
+		}
+	}
+}
+
+func (d *doctorRun) checkProfileSession(name string) {
+	l, err := d.profileConfig(name)
+	if err != nil {
+		d.problem(findingError, "profile-session", err.Error(), "", "")
+		return
+	}
+	acct, err := d.accountFor(l.Config)
+	if err != nil {
+		d.problem(findingWarn, "profile-session", "no se pudo consultar la sesión del perfil "+name, err.Error(), "")
+		return
+	}
+	switch state, err := acct.Status(d.ctx); {
+	case err != nil:
+		d.problem(findingWarn, "profile-session", "no se pudo consultar la sesión del perfil "+name, err.Error(), "")
+	case state == "unauthenticated":
+		d.problem(findingWarn, "profile-session", "el perfil "+name+" no tiene sesión iniciada en bw", "",
+			buildinfo.Name+" profile login "+name)
+	default:
+		d.ok("profile-session", "el perfil %s tiene la sesión iniciada", name)
+	}
+}
+
+// checkProfileAccount lists the hosts of a profile whose key the agent does
+// not offer now, which usually means another account is the active one.
+func (d *doctorRun) checkProfileAccount(name string, targets []sshTarget) {
+	var missing []string
+	for _, t := range targets {
+		t = t.inProfile(name)
+		hosts, err := sshconfig.List(t.hostsPath())
+		if err != nil {
+			continue // checkHosts reports it
+		}
+		for _, h := range hosts {
+			if h.IdentityFile != "" && !agentOffers(d.agent, identityPath(t.sshDir, h.IdentityFile)) && !slices.Contains(missing, h.Alias) {
+				missing = append(missing, h.Alias)
+			}
+		}
+	}
+	if len(missing) == 0 {
+		return
+	}
+	d.problem(findingWarn, "profile-account",
+		fmt.Sprintf("el agente no ofrece ahora las llaves del perfil %s (hosts: %s)", name, strings.Join(missing, ", ")),
+		"la app de Bitwarden solo sirve las llaves de la cuenta activa",
+		"activa la cuenta del perfil "+name+" en la app antes de conectar a esos hosts")
 }
 
 // rewriteHost is the command that writes a host again, with the values it

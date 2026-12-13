@@ -1,9 +1,14 @@
 package cli
 
 import (
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
+	"golang.org/x/crypto/ssh"
+
+	"github.com/letkode/bwkeyssh/internal/agent"
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
 	"github.com/letkode/bwkeyssh/internal/config"
 	"github.com/letkode/bwkeyssh/internal/sshconfig"
@@ -33,6 +38,21 @@ func identityPath(sshDir, identityFile string) string {
 		return filepath.Join(sshDir, filepath.FromSlash(rest))
 	}
 	return filepath.Join(sshDir, keyOf(identityFile)+".pub")
+}
+
+// agentOffers reports whether the agent holds the key of a .pub file. A file
+// that cannot be read counts as offered: that problem is reported elsewhere.
+func agentOffers(r agent.Result, pubPath string) bool {
+	data, err := os.ReadFile(pubPath) //nolint:gosec // a .pub in the user's .ssh folder
+	if err != nil {
+		return true
+	}
+	pub, _, _, _, err := ssh.ParseAuthorizedKey(data)
+	if err != nil {
+		return true
+	}
+	want := ssh.FingerprintSHA256(pub)
+	return slices.ContainsFunc(r.Keys, func(k agent.Key) bool { return k.Fingerprint == want })
 }
 
 // includeTargets are the Include lines the config needs.

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -8,7 +9,10 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/letkode/bwkeyssh/internal/agent"
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
+	"github.com/letkode/bwkeyssh/internal/config"
+	"github.com/letkode/bwkeyssh/internal/platform"
 	"github.com/letkode/bwkeyssh/internal/ui"
 )
 
@@ -86,6 +90,7 @@ func newConnectCmd(a *app) *cobra.Command {
 					Code: ui.ExitError, Err: err,
 				}
 			}
+			a.warnIfNotOffered(cmd.Context(), l.Config, plat, pub, keyName, profile)
 			code, err := a.runSSH(cmd.Context(), append([]string{"-i", pub, "-o", "IdentitiesOnly=yes"}, sshArgs...))
 			switch {
 			case errors.Is(err, errSSHNotFound):
@@ -98,6 +103,21 @@ func newConnectCmd(a *app) *cobra.Command {
 			return nil
 		},
 	}
+}
+
+// warnIfNotOffered says which account to activate when the agent does not
+// hold the key: the Bitwarden app serves only the active one. It only warns,
+// because ssh may still get in (an open connection, another method).
+func (a *app) warnIfNotOffered(ctx context.Context, cfg config.Config, plat platform.Platform, pub, keyName, profile string) {
+	if len(cfg.Profiles) == 0 {
+		return // one account: there is nothing to switch
+	}
+	r := a.probeAgent(ctx, agent.Candidates(plat.Kind(), plat.HomeDir(), cfg.Agent.Socket, a.getenv("SSH_AUTH_SOCK")))
+	if r.Status == agent.NoAgent || agentOffers(r, pub) {
+		return
+	}
+	_, _ = fmt.Fprintf(a.stderr, "AVISO: el agente no ofrece la llave %s. Es del perfil %s: activa y desbloquea esa cuenta\n"+
+		"       en la app de Bitwarden (la app solo sirve las llaves de la cuenta activa).\n", keyName, profile)
 }
 
 // sshValueOptions are the ssh options that take a value.
