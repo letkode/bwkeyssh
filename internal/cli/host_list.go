@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
+	"github.com/letkode/bwkeyssh/internal/config"
 	"github.com/letkode/bwkeyssh/internal/sshconfig"
 	"github.com/letkode/bwkeyssh/internal/ui"
 )
@@ -23,6 +24,7 @@ type hostRow struct {
 	Managed  bool   `json:"managed"`       // written by this tool
 	Target   string `json:"target"`
 	File     string `json:"file"`
+	Profile  string `json:"profile"`
 }
 
 // keyOf is the key name an IdentityFile line refers to: ~/.ssh/<name>.pub.
@@ -50,15 +52,29 @@ func newHostListCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			rows := []hostRow{}
+			l, err := a.loadConfig(nil)
+			if err != nil {
+				return err
+			}
+			profiles := l.Config.ProfileNames()
+			if a.opts.Profile != "" {
+				profiles = []string{l.Profile}
+			}
+			var scoped []sshTarget
 			for _, t := range targets {
+				for _, profile := range profiles {
+					scoped = append(scoped, t.inProfile(profile))
+				}
+			}
+			rows := []hostRow{}
+			for _, t := range scoped {
 				hosts, err := sshconfig.List(t.hostsPath())
 				if err != nil {
 					return &ui.UserError{Msg: err.Error(), Code: ui.ExitError, Err: err}
 				}
 				for _, h := range hosts {
 					r := hostRow{Alias: h.Alias, HostName: h.HostName, User: h.User, Port: h.Port, Managed: h.Managed,
-						Agent: h.IdentityFile == "", Target: t.label, File: t.hostsPath()}
+						Agent: h.IdentityFile == "", Target: t.label, File: t.hostsPath(), Profile: orDash(t.profile, config.DefaultProfile)}
 					if r.Port == 0 {
 						r.Port = 22
 					}
@@ -76,13 +92,22 @@ func newHostListCmd(a *app) *cobra.Command {
 				return err
 			}
 			tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
-			_, _ = fmt.Fprintln(tw, "ALIAS\tSERVIDOR\tUSUARIO\tPUERTO\tLLAVE\tDESTINO")
+			header := "ALIAS\tSERVIDOR\tUSUARIO\tPUERTO\tLLAVE\tDESTINO"
+			withProfiles := len(l.Config.Profiles) > 0
+			if withProfiles {
+				header += "\tPERFIL"
+			}
+			_, _ = fmt.Fprintln(tw, header)
 			for _, r := range rows {
 				key := r.Key
 				if r.Agent {
 					key = "(agente)"
 				}
-				_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%s\t%s\n", r.Alias, r.HostName, r.User, r.Port, key, r.Target)
+				line := fmt.Sprintf("%s\t%s\t%s\t%d\t%s\t%s", r.Alias, r.HostName, r.User, r.Port, key, r.Target)
+				if withProfiles {
+					line += "\t" + r.Profile
+				}
+				_, _ = fmt.Fprintln(tw, line)
 			}
 			return tw.Flush()
 		},
@@ -110,10 +135,21 @@ func newHostRmCmd(a *app) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			l, err := a.loadConfig(nil)
+			if err != nil {
+				return err
+			}
 			alias := strings.TrimSpace(args[0])
 			var removed int
 			var key string
 			for _, t := range targets {
+				_, owner, found, err := findHost(t, l.Config, alias)
+				if err != nil {
+					return &ui.UserError{Msg: err.Error(), Code: ui.ExitError, Err: err}
+				}
+				if found {
+					t = t.inProfile(owner)
+				}
 				if h, ok, err := sshconfig.Get(t.hostsPath(), alias); err == nil && ok && h.IdentityFile != "" {
 					key = keyOf(h.IdentityFile)
 				}

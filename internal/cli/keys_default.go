@@ -33,7 +33,11 @@ func newKeysDefaultCmd(a *app) *cobra.Command {
 			if !validKeyName(newName) {
 				return ui.UsageError("indica solo el nombre de la llave, sin ruta", "nombre de llave no válido: %q", args[0])
 			}
-			changed, err := config.SetKey(l.Path, "keys.default_key", newName, a.now())
+			setting := "keys.default_key"
+			if profile := otherProfile(l.Config); profile != "" {
+				setting = "profiles." + profile + ".default_key"
+			}
+			changed, err := config.SetKey(l.Path, setting, newName, a.now())
 			if err != nil {
 				return &ui.UserError{Msg: fmt.Sprintf("no se pudo guardar la configuración: %v", err), Code: ui.ExitError, Err: err}
 			}

@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -26,10 +25,11 @@ import (
 const windowsAgentPipe = "//./pipe/openssh-ssh-agent"
 
 type hostAddOptions struct {
-	key    string
-	newKey bool
-	agent  bool
-	target string
+	key       string
+	newKey    bool
+	agent     bool
+	multiplex bool
+	target    string
 }
 
 func newHostAddCmd(a *app) *cobra.Command {
@@ -66,6 +66,7 @@ func newHostAddCmd(a *app) *cobra.Command {
 	cmd.Flags().StringVar(&opts.key, "key", "", "nombre de la llave de Bitwarden que usará el host")
 	cmd.Flags().BoolVar(&opts.newKey, "new-key", false, "crea una llave Ed25519 nueva para este host")
 	cmd.Flags().BoolVar(&opts.agent, "agent", false, "sin IdentityFile: el cliente usa el agente (clientes que no aceptan un .pub)")
+	cmd.Flags().BoolVar(&opts.multiplex, "multiplex", false, "reutiliza la conexión abierta (ControlMaster; no en Windows)")
 	cmd.Flags().StringVar(&opts.target, "target", "", "dónde escribir en WSL: windows, local o both")
 	cmd.Flags().String("org", "", "organización de la llave nueva (nombre o ID)")
 	cmd.Flags().String("collection", "", "colección de la llave nueva (nombre o ID)")
@@ -172,6 +173,23 @@ func (a *app) runHostAdd(ctx context.Context, cfg config.Config, args []string, 
 		return err
 	}
 
+	for i := range targets {
+		targets[i] = targets[i].inProfile(cfg.ActiveProfile)
+		// ssh stops at the first Host that matches, so an alias belongs to
+		// one profile only.
+		_, owner, found, err := findHost(targets[i], cfg, h.alias)
+		if err != nil {
+			return &ui.UserError{Msg: err.Error(), Code: ui.ExitError, Err: err}
+		}
+		if found && targets[i].inProfile(owner).profile != targets[i].profile {
+			return &ui.UserError{
+				Msg:  fmt.Sprintf("el host %q ya es del perfil %s", h.alias, owner),
+				Hint: fmt.Sprintf("usa otro alias, o actualízalo con --profile %s", owner),
+				Code: ui.ExitError,
+			}
+		}
+	}
+
 	// Agent hosts are for clients such as JetBrains Gateway, which fails with
 	// "Too many authentication failures" when PubkeyAuthentication is unbound.
 	host := sshconfig.Host{Alias: h.alias, HostName: h.hostName, User: h.user, Port: h.port, PubkeyUnbound: cfg.SSH.PubkeyUnbound && !opts.agent}
@@ -200,12 +218,12 @@ func (a *app) runHostAdd(ctx context.Context, cfg config.Config, args []string, 
 			"       Para producción o clientes usa --new-key (una llave por host).\n", keyName)
 	}
 	if keyName != "" {
-		host.IdentityFile = "~/.ssh/" + keyName + ".pub"
+		host.IdentityFile = identityFor(otherProfile(cfg), keyName)
 		host.IdentitiesOnly = true
 		for _, t := range targets {
-			if _, err := os.Stat(filepath.Join(t.sshDir, keyName+".pub")); err != nil {
-				_, _ = fmt.Fprintf(a.stderr, "AVISO: falta %s; sin él ssh no usará la llave. Ejecuta: %s keys pub %s\n",
-					filepath.Join(t.sshDir, keyName+".pub"), buildinfo.Name, keyName)
+			if _, err := os.Stat(t.pubPath(keyName)); err != nil {
+				_, _ = fmt.Fprintf(a.stderr, "AVISO: falta %s; sin él ssh no usará la llave. Ejecuta: %s keys pub %s%s\n",
+					t.pubPath(keyName), buildinfo.Name, keyName, profileFlag(t.profile))
 			}
 		}
 	}
@@ -216,7 +234,14 @@ func (a *app) runHostAdd(ctx context.Context, cfg config.Config, args []string, 
 		if opts.agent && t.windows {
 			th.IdentityAgent = windowsAgentPipe
 		}
-		if err := a.writeHost(t, th); err != nil {
+		if opts.multiplex {
+			if t.windows {
+				_, _ = fmt.Fprintf(a.stderr, "AVISO: ssh de Windows no admite ControlMaster; el host de %s queda sin él.\n", t.label)
+			} else {
+				th.Extra = []string{"ControlMaster auto", "ControlPath ~/.ssh/" + buildinfo.Name + "/cm-%C", "ControlPersist 10m"}
+			}
+		}
+		if err := a.writeHost(cfg, t, th); err != nil {
 			_, _ = fmt.Fprintf(a.stderr, "ERROR: %s: %v\n", t.label, err)
 			failed++
 		}
@@ -225,16 +250,16 @@ func (a *app) runHostAdd(ctx context.Context, cfg config.Config, args []string, 
 		return &ui.UserError{Msg: fmt.Sprintf("no se pudo escribir la configuración de %d destino(s)", failed), Code: ui.ExitError}
 	}
 	if keyName != "" {
-		a.printAuthorizeHint(h, keyName)
+		a.printAuthorizeHint(h, host.IdentityFile)
 	}
 	return nil
 }
 
 // writeHost makes sure the config includes the hosts file and the block is
 // in it.
-func (a *app) writeHost(t sshTarget, h sshconfig.Host) error {
+func (a *app) writeHost(cfg config.Config, t sshTarget, h sshconfig.Host) error {
 	ed := t.editor(a)
-	change, err := ed.EnsureInclude(t.configPath(), sshconfig.IncludeTarget())
+	change, err := ed.EnsureInclude(t.configPath(), includeTargets(cfg)...)
 	if err != nil {
 		return err
 	}
@@ -250,8 +275,8 @@ func (a *app) writeHost(t sshTarget, h sshconfig.Host) error {
 	return nil
 }
 
-func (a *app) printAuthorizeHint(h hostAnswers, keyName string) {
-	copyID := "ssh-copy-id -i ~/.ssh/" + keyName + ".pub"
+func (a *app) printAuthorizeHint(h hostAnswers, identity string) {
+	copyID := "ssh-copy-id -i " + identity
 	if h.port != 0 {
 		copyID += " -p " + strconv.Itoa(h.port)
 	}
@@ -313,7 +338,7 @@ func (a *app) hostNewKey(ctx context.Context, cfg config.Config, name string, ta
 		_, _ = fmt.Fprintf(a.stdout, "CREADA       llave %s en Bitwarden (%s)\n", name, keys.Fingerprint(pub))
 	}
 	for _, t := range targets {
-		if err := a.writePub(t.sshDir, name, publicKey); err != nil {
+		if err := a.writePub(profileSSHDir(t.sshDir, t.profile), name, publicKey); err != nil {
 			return "", err
 		}
 	}

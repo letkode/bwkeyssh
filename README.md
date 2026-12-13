@@ -183,6 +183,16 @@ bwkeyssh profile use empresa-a        # cambia el predeterminado
 bwkeyssh --profile empresa-a keys list
 ```
 
+**Llaves y hosts de un perfil.** `keys` y `host` actúan sobre el perfil elegido. Sus `.pub` van en `~/.ssh/bwkeyssh/<perfil>/` y sus hosts en `~/.ssh/bwkeyssh/hosts.<perfil>.conf`; los de `personal` siguen donde estaban. Un alias pertenece a un solo perfil, y `connect`, `host authorize` y `host rm` saben cuál es sin que lo indiques. `host list` muestra todos (con `--profile`, solo uno).
+
+```bash
+bwkeyssh --profile empresa-a keys pub -a
+bwkeyssh --profile empresa-a host add trabajo servidor.empresa-a.example deploy --key empresa-a
+bwkeyssh connect trabajo
+```
+
+`host add --multiplex` añade `ControlMaster`, para que las conexiones nuevas a ese servidor reutilicen la que ya está abierta, sin volver a autenticar, mientras dure (10 minutos tras cerrar la última). No existe en el `ssh` de Windows.
+
 Sin terminal se crea con opciones (`--server`, `--org`, `--collection`, `--scope`, `--default-key`, `--no-login`) y se inicia sesión después con `bwkeyssh profile login empresa-a`.
 
 ### Precedencia
