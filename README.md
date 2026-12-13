@@ -4,7 +4,7 @@ Llaves SSH en Bitwarden, sin llaves privadas en el disco.
 
 `bwkeyssh` prepara el equipo para que **Bitwarden** guarde las llaves SSH y su **app de escritorio** actúe como agente que firma las conexiones. Funciona igual en Windows, WSL (Ubuntu), Linux y macOS. No reemplaza a Bitwarden: migra llaves hacia la bóveda, genera los `.pub`, administra la configuración SSH y conecta WSL con el agente de Windows.
 
-> **Estado:** fases F0 a F3 implementadas. Probado en WSL y Windows; falta probarlo en escritorios Linux y macOS. El avance está en [`PLAN.md`](PLAN.md) y los cambios en [`CHANGELOG.md`](CHANGELOG.md).
+> **Estado:** fases F0 a F4 implementadas (F4, varias cuentas, pendiente de prueba en equipos reales). Probado en WSL y Windows; falta probarlo en escritorios Linux y macOS. El avance está en [`PLAN.md`](PLAN.md) y los cambios en [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
@@ -152,6 +152,7 @@ Cada clave tiene su variable: `BWKEYSSH_<SECCIÓN>_<CLAVE>` en mayúsculas.
 | `BWKEYSSH_AGENT_SOCKET` | `agent.socket` |
 | `BWKEYSSH_CONFIG` | ruta del archivo de configuración |
 | `BWKEYSSH_NO_SESSION_CACHE=1` | fuerza `session.cache = false` |
+| `BWKEYSSH_PROFILE` | perfil a usar (como `--profile`) |
 
 ### Varias cuentas (perfiles)
 
@@ -224,6 +225,7 @@ export.format           = "pem"         variable BWKEYSSH_EXPORT_FORMAT
 | `--no-input` | Nunca pregunta: si falta un dato, falla indicando la opción que lo da. Sin terminal se comporta igual. |
 | `--json` | Salida en JSON en los comandos que lo admiten. |
 | `-v`, `--verbose` | Más detalle (en los errores, también la causa técnica). |
+| `--profile <nombre>` | Perfil (cuenta de Bitwarden) a usar. |
 | `-y`, `--yes` | Asume "sí" en confirmaciones **no destructivas**. |
 
 `bwkeyssh <comando> --help` muestra la ayuda de cada comando con ejemplos.
@@ -240,19 +242,18 @@ export.format           = "pem"         variable BWKEYSSH_EXPORT_FORMAT
 | `bwkeyssh keys import [rutas...]` | Importa llaves privadas de archivos o carpetas a Bitwarden. |
 | `bwkeyssh keys export <nombre> -f openssh\|pem\|ppk` | Exporta una llave a un archivo (único comando que escribe una llave privada en disco). |
 | `bwkeyssh keys default [nombre]` | Muestra o cambia `keys.default_key`. |
-| `bwkeyssh host add [alias] [host] [usuario] [puerto]` | Agrega o actualiza un host en la configuración SSH (`--key`, `--new-key`, `--agent`, `--target`). |
+| `bwkeyssh profile add\|list\|show\|login\|use\|rm` | Varias cuentas de Bitwarden, una por perfil. |
+| `bwkeyssh host add [alias] [host] [usuario] [puerto]` | Agrega o actualiza un host en la configuración SSH (`--key`, `--new-key`, `--agent`, `--target`, `--multiplex`). |
 | `bwkeyssh host list [--json]` | Lista los hosts administrados (alias, servidor, usuario, puerto, llave). |
 | `bwkeyssh host rm <alias>` | Quita un host; la llave y su `.pub` no se tocan. |
 | `bwkeyssh host authorize <alias> [--with <llave>]` | Agrega la llave del host a `authorized_keys` del servidor (como `ssh-copy-id`). |
 | `bwkeyssh connect [-i llave] destino [opciones de ssh...]` | Conecta por `ssh` ofreciendo solo esa llave del agente. |
 | `bwkeyssh setup [--replace-legacy] [--windows-exe ruta]` | Deja el equipo listo: puente en WSL, perfil del shell, `Include` y comprobaciones. |
 | `bwkeyssh doctor [--json]` | Revisa la instalación sin cambiar nada y explica cómo arreglar cada problema. |
-| `bwkeyssh uninstall [--purge] [--remove-hosts]` | Quita lo que instaló `setup`. |
+| `bwkeyssh uninstall [--purge] [--remove-hosts]` | Quita lo que instaló `setup` (con `--profile`, solo ese perfil). |
 | `bwkeyssh update [--check]` | Actualiza el programa (en WSL, también el de Windows) tras verificar la firma. |
 | `bwkeyssh bridge` | Solo WSL: pone el agente de Bitwarden de Windows en `~/.ssh/agent.sock`. |
-| `bwkeyssh lock` | Bloquea Bitwarden y borra la sesión guardada. |
-
-Agente (`setup`, `doctor`, `bridge`) y el resto llegan en la fase F3 (ver [`PLAN.md`](PLAN.md)).
+| `bwkeyssh lock` | Bloquea Bitwarden y borra la sesión guardada (de todos los perfiles). |
 
 ### Trabajar con las llaves
 

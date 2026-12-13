@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -32,9 +31,6 @@ func (b *BW) Login(ctx context.Context, stdin io.Reader, prompts io.Writer) erro
 	cmd.Env = slices.DeleteFunc(b.baseEnv(), func(kv string) bool { return strings.HasPrefix(kv, "BW_NOINTERACTION=") })
 	var session bytes.Buffer
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, &session, prompts
-	if f, ok := prompts.(*os.File); ok {
-		cmd.Stderr = f
-	}
 	if err := cmd.Run(); err != nil {
 		if errors.Is(err, exec.ErrNotFound) || errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("%w: %w", ErrNotInstalled, err)
