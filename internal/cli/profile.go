@@ -386,6 +386,15 @@ func (a *app) profileRow(name, selected string) (profileRow, error) {
 		Organization: b.Organization, Collection: b.Collection, DefaultKey: l.Config.Keys.DefaultKey}, nil
 }
 
+// profileFlag is what to append to a suggested command so it acts on the
+// profile; empty for the default account.
+func profileFlag(name string) string {
+	if name == "" || name == config.DefaultProfile {
+		return ""
+	}
+	return " --profile " + name
+}
+
 func orDash(s, dash string) string {
 	if s == "" {
 		return dash

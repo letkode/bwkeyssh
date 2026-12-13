@@ -33,10 +33,22 @@ type sshTarget struct {
 	sshDir string
 	// windows marks a Windows OpenSSH config: CRLF lines and the agent pipe.
 	windows bool
+	// profile selects the hosts file; "" is the default account.
+	profile string
 }
 
 func (t sshTarget) configPath() string { return filepath.Join(t.sshDir, "config") }
-func (t sshTarget) hostsPath() string  { return sshconfig.HostsPath(t.sshDir) }
+func (t sshTarget) hostsPath() string {
+	if t.profile != "" {
+		return sshconfig.ProfileHostsPath(t.sshDir, t.profile)
+	}
+	return sshconfig.HostsPath(t.sshDir)
+}
+
+// pubPath is where the .pub of a key of the target's profile is.
+func (t sshTarget) pubPath(key string) string {
+	return filepath.Join(profileSSHDir(t.sshDir, t.profile), key+".pub")
+}
 
 func (t sshTarget) editor(a *app) sshconfig.Editor {
 	return sshconfig.Editor{Now: a.now, CRLF: t.windows}

@@ -4,13 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
-	"github.com/letkode/bwkeyssh/internal/sshconfig"
 	"github.com/letkode/bwkeyssh/internal/ui"
 )
 
@@ -49,22 +47,42 @@ func newConnectCmd(a *app) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("detect platform: %w", err)
 			}
-			if keyName == "" {
-				if keyName, err = hostKey(plat.SSHDir(), destination(sshArgs)); err != nil {
-					return &ui.UserError{Msg: err.Error(), Code: ui.ExitError, Err: err}
-				}
+			// A managed host brings its profile and, without -i, its key.
+			local := sshTarget{sshDir: plat.SSHDir()}
+			host, profile, found, err := findHost(local, l.Config, destination(sshArgs))
+			if err != nil {
+				return &ui.UserError{Msg: err.Error(), Code: ui.ExitError, Err: err}
+			}
+			if !found {
+				profile = l.Profile
+			}
+			local = local.inProfile(profile)
+			identity := ""
+			if keyName == "" && found && host.IdentityFile != "" {
+				keyName, identity = keyOf(host.IdentityFile), host.IdentityFile
 			}
 			if keyName == "" {
-				keyName = l.Config.Keys.DefaultKey
+				cfg := l.Config
+				if profile != l.Profile {
+					other, err := a.profileConfig(profile)
+					if err != nil {
+						return err
+					}
+					cfg = other.Config
+				}
+				keyName = cfg.Keys.DefaultKey
 			}
 			if !validKeyName(keyName) {
 				return ui.UsageError("indica solo el nombre de la llave, sin ruta", "nombre de llave no válido: %q", keyName)
 			}
-			pub := filepath.Join(plat.SSHDir(), keyName+".pub")
+			pub := local.pubPath(keyName)
+			if identity != "" {
+				pub = identityPath(local.sshDir, identity)
+			}
 			if _, err := os.Stat(pub); err != nil {
 				return &ui.UserError{
 					Msg:  fmt.Sprintf("falta %s", pub),
-					Hint: fmt.Sprintf("créalo con: %s keys pub %s", buildinfo.Name, keyName),
+					Hint: fmt.Sprintf("créalo con: %s keys pub %s%s", buildinfo.Name, keyName, profileFlag(local.profile)),
 					Code: ui.ExitError, Err: err,
 				}
 			}
@@ -106,19 +124,6 @@ func destination(args []string) string {
 		return arg[strings.LastIndex(arg, "@")+1:]
 	}
 	return ""
-}
-
-// hostKey is the key of the managed host named alias, or "" when alias is not
-// one or it has no IdentityFile.
-func hostKey(sshDir, alias string) (string, error) {
-	if alias == "" {
-		return "", nil
-	}
-	h, found, err := sshconfig.Get(sshconfig.HostsPath(sshDir), alias)
-	if err != nil || !found || h.IdentityFile == "" {
-		return "", err
-	}
-	return keyOf(h.IdentityFile), nil
 }
 
 // takeGlobalFlags applies the long global options (--no-input, --config, ...)

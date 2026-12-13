@@ -247,7 +247,7 @@ func (s *setupRun) ensureInclude() {
 		return
 	}
 	for _, t := range targets {
-		change, err := t.editor(s.app).EnsureInclude(t.configPath(), sshconfig.IncludeTarget())
+		change, err := t.editor(s.app).EnsureInclude(t.configPath(), includeTargets(s.cfg)...)
 		switch {
 		case err != nil:
 			s.fail("%s: %v", t.configPath(), err)

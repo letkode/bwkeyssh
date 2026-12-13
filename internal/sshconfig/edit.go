@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,6 +35,14 @@ func (c Change) String() string {
 // IncludeTarget is the path written in the Include line, relative to the
 // user's home so the same text works in WSL and in Windows.
 func IncludeTarget() string { return "~/.ssh/" + buildinfo.Name + "/hosts.conf" }
+
+// ProfileIncludeTarget matches the hosts files of the other profiles.
+func ProfileIncludeTarget() string { return "~/.ssh/" + buildinfo.Name + "/hosts.*.conf" }
+
+// ProfileHostsPath is the hosts file of a profile other than the default one.
+func ProfileHostsPath(sshDir, profile string) string {
+	return filepath.Join(sshDir, buildinfo.Name, "hosts."+profile+".conf")
+}
 
 // HostsPath is the file that holds the managed Host blocks.
 func HostsPath(sshDir string) string { return filepath.Join(sshDir, buildinfo.Name, "hosts.conf") }
@@ -97,18 +106,22 @@ func markers() (begin, end string) {
 // EnsureInclude makes the first lines of configPath the marked block
 //
 //	# >>> name >>>
-//	Include <includePath>
+//	Include <includePath>...
 //	# <<< name <<<
 //
 // It goes first because ssh_config uses the first value it finds. A block
 // that exists elsewhere is moved; one that is already right changes nothing.
-func (e Editor) EnsureInclude(configPath, includePath string) (Change, error) {
+func (e Editor) EnsureInclude(configPath string, includePaths ...string) (Change, error) {
 	d, path, existed, err := e.load(configPath)
 	if err != nil {
 		return Unchanged, err
 	}
 	begin, end := markers()
-	want := []string{begin, "Include " + includePath, end}
+	want := []string{begin}
+	for _, include := range includePaths {
+		want = append(want, "Include "+include)
+	}
+	want = append(want, end)
 
 	from, to := -1, -1
 	for i, line := range d.lines {
@@ -178,7 +191,12 @@ func (e Editor) Upsert(hostsPath string, h Host) (Change, error) {
 	}
 
 	old := d.parseHost(*found)
-	h.Extra = append(append([]string(nil), h.Extra...), old.Extra...)
+	h.Extra = append([]string(nil), h.Extra...)
+	for _, line := range old.Extra {
+		if !slices.Contains(h.Extra, line) {
+			h.Extra = append(h.Extra, line)
+		}
+	}
 	if sameSettings(old, h) && old.Managed {
 		return Unchanged, nil
 	}

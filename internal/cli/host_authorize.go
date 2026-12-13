@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -61,8 +60,7 @@ func (a *app) runHostAuthorize(ctx context.Context, cfg config.Config, alias, wi
 	if err != nil {
 		return err
 	}
-	t := targets[0]
-	host, found, err := sshconfig.Get(t.hostsPath(), alias)
+	host, profile, found, err := findHost(targets[0], cfg, alias)
 	if err != nil {
 		return &ui.UserError{Msg: err.Error(), Code: ui.ExitError, Err: err}
 	}
@@ -74,6 +72,15 @@ func (a *app) runHostAuthorize(ctx context.Context, cfg config.Config, alias, wi
 		}
 	}
 
+	// The host's profile decides the keys, whichever is selected now.
+	t := targets[0].inProfile(profile)
+	if profile != orDash(cfg.ActiveProfile, config.DefaultProfile) {
+		l, err := a.profileConfig(profile)
+		if err != nil {
+			return err
+		}
+		cfg = l.Config
+	}
 	keyName := keyOf(host.IdentityFile)
 	if host.IdentityFile == "" {
 		keyName = cfg.Keys.DefaultKey
@@ -81,12 +88,15 @@ func (a *app) runHostAuthorize(ctx context.Context, cfg config.Config, alias, wi
 	if !validKeyName(keyName) {
 		return ui.UsageError("indica la llave con host add --key", "el host %q no tiene una llave válida", alias)
 	}
-	pubPath := filepath.Join(t.sshDir, keyName+".pub")
+	pubPath := t.pubPath(keyName)
+	if host.IdentityFile != "" {
+		pubPath = identityPath(t.sshDir, host.IdentityFile)
+	}
 	line, err := authorizedLine(pubPath)
 	if err != nil {
 		return &ui.UserError{
 			Msg:  err.Error(),
-			Hint: fmt.Sprintf("créalo con: %s keys pub %s", buildinfo.Name, keyName),
+			Hint: fmt.Sprintf("créalo con: %s keys pub %s%s", buildinfo.Name, keyName, profileFlag(t.profile)),
 			Code: ui.ExitError, Err: err,
 		}
 	}
@@ -103,7 +113,7 @@ func (a *app) runHostAuthorize(ctx context.Context, cfg config.Config, alias, wi
 		return ui.UsageError("indica solo el nombre de la llave, sin ruta", "nombre de llave no válido: %q", with)
 	}
 	if with != keyName {
-		withPath := filepath.Join(t.sshDir, with+".pub")
+		withPath := t.pubPath(with)
 		if _, err := os.Stat(withPath); err == nil {
 			args = append(args, "-i", withPath)
 		} else {
@@ -113,7 +123,7 @@ func (a *app) runHostAuthorize(ctx context.Context, cfg config.Config, alias, wi
 	args = append(args, alias, "sh", "-s")
 
 	out, err := a.captureSSH(ctx, args, strings.NewReader(authorizeScript(line)))
-	manual := manualCopyID(host, keyName, t.sshDir)
+	manual := manualCopyID(host, pubPath)
 	switch {
 	case errors.Is(err, errSSHNotFound):
 		return &ui.UserError{Msg: "no se encontró el cliente ssh", Hint: "instala OpenSSH o autoriza a mano: " + manual, Code: ui.ExitError, Err: err}
@@ -171,8 +181,8 @@ func authorizeScript(line string) string {
 }
 
 // manualCopyID is the ssh-copy-id command that does the same by hand.
-func manualCopyID(h sshconfig.Host, keyName, sshDir string) string {
-	cmd := "ssh-copy-id -i " + filepath.Join(sshDir, keyName+".pub")
+func manualCopyID(h sshconfig.Host, pubPath string) string {
+	cmd := "ssh-copy-id -i " + pubPath
 	if h.Port != 0 {
 		cmd += " -p " + strconv.Itoa(h.Port)
 	}

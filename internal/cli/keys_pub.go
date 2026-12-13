@@ -62,6 +62,15 @@ func newKeysPubCmd(a *app) *cobra.Command {
 				}
 			}
 			dirs := a.pubDirs(ctx, plat, l.Config.Keys.PubDirs, dirsFlag)
+			if profile := otherProfile(l.Config); profile != "" && len(dirsFlag) == 0 {
+				for i, dir := range dirs {
+					if filepath.Base(dir) == ".ssh" {
+						dirs[i] = profileSSHDir(dir, profile)
+					} else {
+						dirs[i] = filepath.Join(dir, profile)
+					}
+				}
+			}
 
 			var failed int
 			for _, it := range selected {
