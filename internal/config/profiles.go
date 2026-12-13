@@ -101,6 +101,7 @@ func (l *Loaded) selectProfile(flag string, getenv func(string) string) error {
 	if !ok {
 		return &UnknownProfileError{Name: name, Known: l.Config.ProfileNames()}
 	}
+	l.Config.ActiveProfile = name
 	origin := Origin{Source: SourceFile, Detail: l.Path}
 	l.Config.Bitwarden = Bitwarden{Server: p.Server, ItemPrefix: p.ItemPrefix, Scope: p.Scope,
 		Organization: p.Organization, Collection: p.Collection}

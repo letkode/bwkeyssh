@@ -1,11 +1,13 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/spf13/cobra"
 
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
+	"github.com/letkode/bwkeyssh/internal/config"
 )
 
 func newLockCmd(a *app) *cobra.Command {
@@ -25,10 +27,27 @@ func newLockCmd(a *app) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("detect platform: %w", err)
 			}
-			// Lock never asks for anything: it only needs the cache and bw.
-			v := a.newBW(l.Config, plat, a.askPrompter())
-			if err := v.Lock(cmd.Context()); err != nil {
-				return vaultUserError(err)
+			// Without --profile every account is locked: leaving one open is
+			// not what "I am done" means.
+			configs := []config.Config{l.Config}
+			if a.opts.Profile == "" {
+				configs = configs[:0]
+				for _, name := range l.Config.ProfileNames() {
+					cfg := l.Config
+					cfg.ActiveProfile = name
+					configs = append(configs, cfg)
+				}
+			}
+			var failed error
+			for _, cfg := range configs {
+				// Lock never asks for anything: it only needs the cache and bw.
+				v := a.newBW(cfg, plat, a.askPrompter())
+				if err := v.Lock(cmd.Context()); err != nil {
+					failed = errors.Join(failed, fmt.Errorf("perfil %s: %w", cfg.ActiveProfile, err))
+				}
+			}
+			if failed != nil {
+				return vaultUserError(failed)
 			}
 			_, err = fmt.Fprintln(a.stdout, "Bitwarden bloqueado y sesión borrada.")
 			return err

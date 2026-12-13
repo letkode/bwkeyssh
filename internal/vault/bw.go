@@ -34,6 +34,9 @@ type BW struct {
 	// Password asks the user for the master password. It is called only
 	// when there is no valid session. The slice is wiped after use.
 	Password func() ([]byte, error)
+	// AppData is bw's data folder, which is what tells one account from
+	// another. Empty means bw's own default.
+	AppData string
 	// Store caches the session between commands; nil disables the cache.
 	Store SessionStore
 	// Environ is the base environment of bw; os.Environ() when nil.
@@ -77,12 +80,14 @@ func (b *BW) baseEnv() []string {
 	if env == nil {
 		env = os.Environ()
 	}
-	out := make([]string, 0, len(env)+3)
+	out := make([]string, 0, len(env)+4)
 	hasNode := false
 	for _, kv := range env {
 		switch {
 		case strings.HasPrefix(kv, "BW_SESSION="), strings.HasPrefix(kv, "BW_NOINTERACTION="):
 			continue // ours replaces them
+		case b.AppData != "" && strings.HasPrefix(kv, "BITWARDENCLI_APPDATA_DIR="):
+			continue
 		case strings.HasPrefix(kv, "NODE_OPTIONS=") && len(kv) > len("NODE_OPTIONS="):
 			hasNode = true
 		}
@@ -90,6 +95,9 @@ func (b *BW) baseEnv() []string {
 	}
 	if !hasNode {
 		out = append(out, "NODE_OPTIONS="+nodeOptions)
+	}
+	if b.AppData != "" {
+		out = append(out, "BITWARDENCLI_APPDATA_DIR="+b.AppData)
 	}
 	// bw must never prompt on its own: every secret reaches it by env or stdin.
 	return append(out, "BW_NOINTERACTION=true")
@@ -236,11 +244,7 @@ func (b *BW) Unlock(ctx context.Context) error {
 		return nil
 	}
 	b.session = ""
-	env := b.Environ
-	if env == nil {
-		env = os.Environ()
-	}
-	if s := envValue(env, "BW_SESSION"); s != "" && b.validSession(ctx, s) {
+	if s := b.envSession(); s != "" && b.validSession(ctx, s) {
 		return nil
 	}
 	if b.Store != nil {
@@ -291,6 +295,19 @@ func (b *BW) Unlock(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// envSession is the BW_SESSION exported by the user. It belongs to bw's
+// default account, so another account ignores it.
+func (b *BW) envSession() string {
+	if b.AppData != "" {
+		return ""
+	}
+	env := b.Environ
+	if env == nil {
+		env = os.Environ()
+	}
+	return envValue(env, "BW_SESSION")
 }
 
 func envValue(env []string, key string) string {

@@ -171,6 +171,8 @@ default = "personal"
 
 El perfil se elige con `--profile <nombre>`, con `BWKEYSSH_PROFILE` o con `profile.default`, en ese orden.
 
+Cada perfil adicional tiene su propio inicio de sesión de `bw` (en `profiles/<nombre>/bw`, junto a la configuración) y su propia sesión guardada; `personal` sigue usando la carpeta de siempre de `bw`, así que no tienes que volver a iniciar sesión. `lock` bloquea todos los perfiles (con `--profile`, solo ese).
+
 ### Precedencia
 
 De mayor a menor: **opciones de la línea de comandos > variables de entorno > archivo > valores por defecto**. `bwkeyssh config show` indica el origen de cada valor:
