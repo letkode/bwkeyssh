@@ -66,7 +66,7 @@ func newProfileCmd(a *app) *cobra.Command {
 		Args:    noArgs,
 		RunE:    func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	cmd.AddCommand(newProfileAddCmd(a), newProfileListCmd(a), newProfileShowCmd(a), newProfileLoginCmd(a), newProfileUseCmd(a))
+	cmd.AddCommand(newProfileAddCmd(a), newProfileListCmd(a), newProfileShowCmd(a), newProfileLoginCmd(a), newProfileUseCmd(a), newProfileRmCmd(a))
 	return cmd
 }
 

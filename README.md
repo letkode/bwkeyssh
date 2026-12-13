@@ -195,6 +195,8 @@ bwkeyssh connect trabajo
 
 **La cuenta activa manda.** El agente SSH de la app de Bitwarden solo ofrece las llaves de la cuenta activa: antes de conectar a un host de `empresa-a`, activa esa cuenta en la app (las demás siguen con su sesión iniciada). Si no, `connect` y `doctor` te dicen cuál activar; con `ssh` a secas solo verás `Permission denied (publickey)`. Las sesiones que ya están abiertas no se cortan al cambiar de cuenta.
 
+**Quitar un perfil.** `bwkeyssh profile rm empresa-a` (o `bwkeyssh --profile empresa-a uninstall`) borra de este equipo sus hosts, sus `.pub`, su sesión, su inicio de sesión de `bw` y su bloque en la configuración. Pide confirmación (sin terminal, `--remove-hosts`). Los demás perfiles y Bitwarden no se tocan. `uninstall` sin `--profile` incluye los hosts de todos los perfiles.
+
 Sin terminal se crea con opciones (`--server`, `--org`, `--collection`, `--scope`, `--default-key`, `--no-login`) y se inicia sesión después con `bwkeyssh profile login empresa-a`.
 
 ### Precedencia

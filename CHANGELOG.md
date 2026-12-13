@@ -14,6 +14,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - `keys` y `host` actúan sobre el perfil elegido: los `.pub` y los hosts de cada perfil van en archivos separados, y `connect`, `host authorize` y `host rm` reconocen el perfil de cada host. `host list` muestra el perfil.
 - `host add --multiplex` reutiliza la conexión abierta (`ControlMaster`), salvo en Windows.
 - `connect` y `doctor` dicen qué cuenta activar en la app de Bitwarden cuando el agente no ofrece la llave de un host; `doctor` revisa además la sesión y los hosts de cada perfil.
+- `profile rm <nombre>` y `uninstall --profile <nombre>` quitan de este equipo solo lo de ese perfil. `uninstall` incluye los hosts de todos los perfiles y, con `--purge`, su inicio de sesión de `bw`.
 
 ## [0.3.5] - 2026-12-13
 
