@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-13
+
+`sshb` en Windows cuando PowerShell no deja cargar el perfil.
+
 ### Agregado
 
 - En Windows, `setup` detecta que la política `Restricted` de PowerShell impide cargar el perfil (y con él `sshb`) y ofrece cambiarla a `RemoteSigned` para el usuario, solo con su confirmación; `doctor` lo avisa con el comando.
@@ -156,7 +160,8 @@ Primera versión de prueba: base del proyecto (fase F0). Sirve para validar la C
 - Binarios para Windows, Linux y macOS (amd64 y arm64) con `checksums.txt`.
 - Entorno de desarrollo con Docker Compose y CI en Ubuntu, Windows y macOS.
 
-[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/letkode/bwkeyssh/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/letkode/bwkeyssh/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/letkode/bwkeyssh/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/letkode/bwkeyssh/compare/v0.3.1...v0.3.2
