@@ -193,6 +193,8 @@ bwkeyssh connect trabajo
 
 `host add --multiplex` añade `ControlMaster`, para que las conexiones nuevas a ese servidor reutilicen la que ya está abierta, sin volver a autenticar, mientras dure (10 minutos tras cerrar la última). No existe en el `ssh` de Windows.
 
+**La cuenta activa manda.** El agente SSH de la app de Bitwarden solo ofrece las llaves de la cuenta activa: antes de conectar a un host de `empresa-a`, activa esa cuenta en la app (las demás siguen con su sesión iniciada). Si no, `connect` y `doctor` te dicen cuál activar; con `ssh` a secas solo verás `Permission denied (publickey)`. Las sesiones que ya están abiertas no se cortan al cambiar de cuenta.
+
 Sin terminal se crea con opciones (`--server`, `--org`, `--collection`, `--scope`, `--default-key`, `--no-login`) y se inicia sesión después con `bwkeyssh profile login empresa-a`.
 
 ### Precedencia

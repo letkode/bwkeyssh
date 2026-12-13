@@ -38,7 +38,9 @@ func newUninstallCmd(a *app) *cobra.Command {
 		Example: "  " + name + " uninstall\n  " + name + " uninstall --purge --remove-hosts",
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			l, err := a.loadConfig(nil)
+			// setup and uninstall work on the default account and on every
+			// profile, never on just the selected one.
+			l, err := a.loadProfiles()
 			if err != nil {
 				return err
 			}
