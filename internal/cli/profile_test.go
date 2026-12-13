@@ -73,3 +73,15 @@ func TestLockLocksEveryProfile(t *testing.T) {
 		t.Fatalf("one profile: exit %d, locks %d", code, w.vault.Called("Lock"))
 	}
 }
+
+func TestLockIgnoresProfilesThatNeverLoggedIn(t *testing.T) {
+	w := newWorld(t)
+	w.writeConfig("[profiles.acme]\n")
+	w.vault.LockErr = vault.ErrNotLoggedIn
+	if code := w.run("lock"); code != ui.ExitOK {
+		t.Fatalf("locking everything: exit %d: %s", code, w.errOut.String())
+	}
+	if code := w.run("--profile", "acme", "lock"); code != ui.ExitVaultLocked {
+		t.Fatalf("a named profile reports it: exit %d", code)
+	}
+}
