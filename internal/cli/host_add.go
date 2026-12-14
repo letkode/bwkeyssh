@@ -14,6 +14,7 @@ import (
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
 	"github.com/letkode/bwkeyssh/internal/config"
 	"github.com/letkode/bwkeyssh/internal/keys"
+	"github.com/letkode/bwkeyssh/internal/platform"
 	"github.com/letkode/bwkeyssh/internal/sshconfig"
 	"github.com/letkode/bwkeyssh/internal/ui"
 	"github.com/letkode/bwkeyssh/internal/vault"
@@ -250,7 +251,7 @@ func (a *app) runHostAdd(ctx context.Context, cfg config.Config, args []string, 
 		return &ui.UserError{Msg: fmt.Sprintf("no se pudo escribir la configuración de %d destino(s)", failed), Code: ui.ExitError}
 	}
 	if keyName != "" {
-		a.printAuthorizeHint(h, host.IdentityFile)
+		a.printAuthorizeHint(plat.Kind() == platform.Windows, h, host.IdentityFile)
 	}
 	return nil
 }
@@ -275,17 +276,10 @@ func (a *app) writeHost(cfg config.Config, t sshTarget, h sshconfig.Host) error 
 	return nil
 }
 
-func (a *app) printAuthorizeHint(h hostAnswers, identity string) {
-	copyID := "ssh-copy-id -i " + identity
-	if h.port != 0 {
-		copyID += " -p " + strconv.Itoa(h.port)
-	}
-	target := h.hostName
-	if h.user != "" {
-		target = h.user + "@" + h.hostName
-	}
+func (a *app) printAuthorizeHint(windows bool, h hostAnswers, identity string) {
 	_, _ = fmt.Fprintf(a.stdout, "\nSiguiente paso: autoriza la llave en el servidor, con una llave que ya tenga acceso:\n"+
-		"  %s host authorize %s\no, a mano:\n  %s %s\n", buildinfo.Name, h.alias, copyID, target)
+		"  %s host authorize %s\no, a mano:\n  %s\n", buildinfo.Name, h.alias,
+		manualAuthorize(windows, identity, h.hostName, h.alias, h.user, h.port))
 }
 
 // hostNewKey creates the Ed25519 key of a host in Bitwarden and writes its

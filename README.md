@@ -246,7 +246,7 @@ export.format           = "pem"         variable BWKEYSSH_EXPORT_FORMAT
 | `bwkeyssh host add [alias] [host] [usuario] [puerto]` | Agrega o actualiza un host en la configuración SSH (`--key`, `--new-key`, `--agent`, `--target`, `--multiplex`). |
 | `bwkeyssh host list [--json]` | Lista los hosts administrados (alias, servidor, usuario, puerto, llave). |
 | `bwkeyssh host rm <alias>` | Quita un host; la llave y su `.pub` no se tocan. |
-| `bwkeyssh host authorize <alias> [--with <llave>]` | Agrega la llave del host a `authorized_keys` del servidor (como `ssh-copy-id`). |
+| `bwkeyssh host authorize <alias> [--with <llave>]` | Agrega la llave del host a `authorized_keys` del servidor (como `ssh-copy-id`). `--with` acepta llaves de cualquier perfil. |
 | `bwkeyssh connect [-i llave] destino [opciones de ssh...]` | Conecta por `ssh` ofreciendo solo esa llave del agente. |
 | `bwkeyssh setup [--replace-legacy] [--windows-exe ruta]` | Deja el equipo listo: puente en WSL, perfil del shell, `Include` y comprobaciones. |
 | `bwkeyssh doctor [--json]` | Revisa la instalación sin cambiar nada y explica cómo arreglar cada problema. |
@@ -332,7 +332,9 @@ No se escribe `PubkeyAuthentication unbound`: con esa línea JetBrains Gateway i
 
 `host list` muestra los bloques del archivo (también los que escribiste a mano ahí) y `host rm <alias>` quita uno con los comentarios pegados encima, dejando un respaldo. Ambos aceptan `--target` en WSL.
 
-`host authorize <alias>` conecta al servidor con una llave que ya tenga acceso (`--with`, por defecto `keys.default_key`; si no hay ninguna, `ssh` pregunta la contraseña) y agrega al `~/.ssh/authorized_keys` del servidor la llave del host, creando la carpeta y dejando los permisos en `700`/`600`. No duplica la línea si ya está, aunque tenga otro comentario. Si no puede, muestra el comando `ssh-copy-id` exacto. Necesita el `.pub` del host en `~/.ssh` (`keys pub <llave>`).
+`host authorize <alias>` conecta al servidor con una llave que ya tenga acceso (`--with`, por defecto `keys.default_key`; si no hay ninguna, `ssh` pregunta la contraseña) y agrega al `~/.ssh/authorized_keys` del servidor la llave del host, creando la carpeta y dejando los permisos en `700`/`600`. No duplica la línea si ya está, aunque tenga otro comentario. Si no puede, muestra cómo hacerlo a mano (el comando `ssh-copy-id` exacto; en Windows, que no lo tiene, qué pegar y dónde). Necesita el `.pub` del host en `~/.ssh` (`keys pub <llave>`).
+
+Con varios perfiles, la llave que ya entra al servidor suele ser de otra cuenta: `--with` la busca en todos, y sin `--with` se prueban las llaves por defecto del perfil del host y de `personal`. Activa en la app la cuenta que tiene esa llave (no la del host): aquí solo se necesita el `.pub` de la llave que se autoriza.
 
 ### Conectar
 
