@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Cambiado
+
+- Guía completa en `docs/`, en inglés y español, con una página por función. El `README.md` pasa a ser breve y en inglés, con `README.es.md` en español.
+
 ## [0.4.0] - 2026-12-14
 
 ### Agregado
