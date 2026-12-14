@@ -402,7 +402,7 @@ docker compose run --rm dev            # shell dentro del contenedor
 | `make vuln` | `govulncheck ./...` |
 | `make testdata` | Regenera `testdata/keys`: llaves de prueba en todos los formatos y `manifest.json` con la huella esperada (necesita `ssh-keygen`, `puttygen` y `openssl`; ya están en el contenedor). |
 
-La CI (`.github/workflows/ci.yml`) compila, prueba y pasa lint y govulncheck en Ubuntu, Windows y macOS. Un tag `vX.Y.Z` dispara `release.yml`, que publica los binarios con GoReleaser. Antes de crear el tag, pasa la sección `[Unreleased]` de `CHANGELOG.md` a la nueva versión.
+La CI (`.github/workflows/ci.yml`) compila, prueba y pasa lint y govulncheck en Ubuntu y Windows. Un tag `vX.Y.Z` dispara `release.yml`, que publica los binarios con GoReleaser. Antes de crear el tag, pasa la sección `[Unreleased]` de `CHANGELOG.md` a la nueva versión.
 
 Las reglas del proyecto (nada de llaves privadas en disco, mensajes en español, etc.) están en [`CLAUDE.md`](CLAUDE.md) y la sección 3 de [`PLAN.md`](PLAN.md).
 
