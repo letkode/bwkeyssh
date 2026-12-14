@@ -6,6 +6,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
 ### Agregado
 
 - Perfiles para varias cuentas de Bitwarden: `[profiles.<nombre>]` en la configuración, elegidos con `--profile`, `BWKEYSSH_PROFILE` o `profile.default`. La cuenta actual es el perfil `personal`, sin cambios.
@@ -171,7 +173,8 @@ Primera versión de prueba: base del proyecto (fase F0). Sirve para validar la C
 - Binarios para Windows, Linux y macOS (amd64 y arm64) con `checksums.txt`.
 - Entorno de desarrollo con Docker Compose y CI en Ubuntu, Windows y macOS.
 
-[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.3.5...HEAD
+[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/letkode/bwkeyssh/compare/v0.3.5...v0.4.0
 [0.3.5]: https://github.com/letkode/bwkeyssh/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/letkode/bwkeyssh/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/letkode/bwkeyssh/compare/v0.3.2...v0.3.3
