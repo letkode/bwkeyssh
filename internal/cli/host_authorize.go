@@ -5,8 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -16,7 +18,7 @@ import (
 	"github.com/letkode/bwkeyssh/internal/buildinfo"
 	"github.com/letkode/bwkeyssh/internal/config"
 	"github.com/letkode/bwkeyssh/internal/keys"
-	"github.com/letkode/bwkeyssh/internal/sshconfig"
+	"github.com/letkode/bwkeyssh/internal/platform"
 	"github.com/letkode/bwkeyssh/internal/ui"
 )
 
@@ -32,9 +34,9 @@ func newHostAuthorizeCmd(a *app) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "authorize <alias>",
 		Short: "Autoriza en el servidor la llave de un host (como ssh-copy-id)",
-		Long: "Conecta al servidor del host con una llave que ya tenga acceso (--with, por defecto keys.default_key; si no\n" +
-			"hay ninguna, ssh pregunta la contraseña) y agrega la llave pública del host a ~/.ssh/authorized_keys si no está,\n" +
-			"con los permisos correctos. Repetirlo no duplica la línea. Si no puede, muestra el comando ssh-copy-id exacto.",
+		Long: "Conecta al servidor del host con una llave que ya tenga acceso (--with, de cualquier perfil; por defecto\n" +
+			"keys.default_key; si no hay ninguna, ssh pregunta la contraseña) y agrega la llave pública del host a ~/.ssh/authorized_keys si no está,\n" +
+			"con los permisos correctos. Repetirlo no duplica la línea. Si no puede, muestra cómo hacerlo a mano.",
 		Example: "  " + name + " host authorize produccion\n  " + name + " host authorize produccion --with id_ed25519",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -46,7 +48,7 @@ func newHostAuthorizeCmd(a *app) *cobra.Command {
 			return a.runHostAuthorize(cmd.Context(), l.Config, strings.TrimSpace(args[0]), with)
 		},
 	}
-	cmd.Flags().String("with", "", "llave que ya tiene acceso al servidor (por defecto keys.default_key)")
+	cmd.Flags().String("with", "", "llave que ya tiene acceso al servidor, de cualquier perfil (por defecto keys.default_key)")
 	return cmd
 }
 
@@ -105,32 +107,36 @@ func (a *app) runHostAuthorize(ctx context.Context, cfg config.Config, alias, wi
 	if !a.askPrompter().Interactive() {
 		args = append(args, "-o", "BatchMode=yes") // never wait for a password nobody can type
 	}
-	if with == "" {
-		with = cfg.Keys.DefaultKey
-	}
 	with = strings.TrimSuffix(strings.TrimSpace(with), ".pub")
-	if !validKeyName(with) {
+	if with != "" && !validKeyName(with) {
 		return ui.UsageError("indica solo el nombre de la llave, sin ruta", "nombre de llave no válido: %q", with)
 	}
-	if with != keyName {
-		withPath := t.pubPath(with)
-		if _, err := os.Stat(withPath); err == nil {
-			args = append(args, "-i", withPath)
-		} else {
-			_, _ = fmt.Fprintf(a.stderr, "AVISO: falta %s; se conecta sin indicar esa llave. Ejecuta: %s keys pub %s\n", withPath, buildinfo.Name, with)
-		}
+	access, err := a.accessKeys(cfg, t, with, pubPath)
+	if err != nil {
+		return err
+	}
+	for _, path := range access {
+		args = append(args, "-i", path)
+	}
+	if wanted := orDash(with, cfg.Keys.DefaultKey); len(access) == 0 && wanted != keyName && validKeyName(wanted) {
+		_, _ = fmt.Fprintf(a.stderr, "AVISO: falta %s; se conecta sin indicar esa llave. Ejecuta: %s keys pub %s\n", t.pubPath(wanted), buildinfo.Name, wanted)
 	}
 	args = append(args, alias, "sh", "-s")
 
 	out, err := a.captureSSH(ctx, args, strings.NewReader(authorizeScript(line)))
-	manual := manualCopyID(host, pubPath)
+	manual := manualAuthorize(plat.Kind() == platform.Windows, pubPath, host.HostName, host.Alias, host.User, host.Port)
+	hint := "comprueba que la llave --with tenga acceso, o autoriza a mano: " + manual
+	if len(cfg.Profiles) > 0 {
+		hint = "activa en la app la cuenta que tiene una llave con acceso (--with acepta llaves de cualquier perfil),\n" +
+			"o autoriza a mano: " + manual
+	}
 	switch {
 	case errors.Is(err, errSSHNotFound):
 		return &ui.UserError{Msg: "no se encontró el cliente ssh", Hint: "instala OpenSSH o autoriza a mano: " + manual, Code: ui.ExitError, Err: err}
 	case err != nil:
 		return &ui.UserError{
 			Msg:  fmt.Sprintf("no se pudo autorizar la llave en %s: %v", alias, err),
-			Hint: "comprueba que la llave --with tenga acceso, o autoriza a mano: " + manual,
+			Hint: hint,
 			Code: ui.ExitError, Err: err,
 		}
 	}
@@ -180,18 +186,58 @@ func authorizeScript(line string) string {
 		"printf '%s\\n' '" + line + "' >> \"$f\" && echo " + markAdded + "\n"
 }
 
-// manualCopyID is the ssh-copy-id command that does the same by hand.
-func manualCopyID(h sshconfig.Host, pubPath string) string {
+// accessKeys returns the .pub files of the keys that may already have access
+// to the server. They are looked for in every account, because the one that
+// can get in is often not the one being authorized. Without --with these are
+// the default keys of the host's account and of the default one.
+func (a *app) accessKeys(cfg config.Config, t sshTarget, with, exclude string) ([]string, error) {
+	names := []string{with}
+	if with == "" {
+		base, err := a.loadProfiles()
+		if err != nil {
+			return nil, err
+		}
+		names = []string{cfg.Keys.DefaultKey, base.Config.Keys.DefaultKey}
+	}
+	folders := append([]string{t.profile, ""}, slices.Sorted(maps.Keys(cfg.Profiles))...)
+	seen := map[string]bool{exclude: true}
+	var found []string
+	for _, name := range names {
+		if !validKeyName(name) {
+			continue
+		}
+		for _, folder := range folders {
+			path := t.inProfile(folder).pubPath(name)
+			if seen[path] {
+				continue
+			}
+			seen[path] = true
+			if _, err := os.Stat(path); err == nil {
+				found = append(found, path)
+			}
+		}
+	}
+	return found, nil
+}
+
+// manualAuthorize says how to authorize the key by hand. Windows has no
+// ssh-copy-id, and piping the .pub through PowerShell may prepend a byte
+// order mark that makes sshd ignore the line, so there it is pasted.
+func manualAuthorize(windows bool, pubPath, hostName, alias, user string, port int) string {
+	target := orDash(hostName, alias)
+	if user != "" {
+		target = user + "@" + target
+	}
+	if windows {
+		if port != 0 {
+			target += " (puerto " + strconv.Itoa(port) + ")"
+		}
+		return fmt.Sprintf("muestra la llave con Get-Content %s y pégala en una línea al final de\n"+
+			"  ~/.ssh/authorized_keys de %s (no la envíes por tubería)", pubPath, target)
+	}
 	cmd := "ssh-copy-id -i " + pubPath
-	if h.Port != 0 {
-		cmd += " -p " + strconv.Itoa(h.Port)
-	}
-	target := h.HostName
-	if h.HostName == "" {
-		target = h.Alias
-	}
-	if h.User != "" {
-		target = h.User + "@" + target
+	if port != 0 {
+		cmd += " -p " + strconv.Itoa(port)
 	}
 	return cmd + " " + target
 }

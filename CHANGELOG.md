@@ -12,6 +12,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Cada perfil adicional usa su propio inicio de sesión de `bw`, su servidor y su sesión guardada. `lock` bloquea todos los perfiles.
 - Comando `profile` (`add`, `list`, `show`, `login`, `use`): al crear un perfil se elige el servidor y, de una lista, la organización y la colección. Al crear o importar una llave de una organización sin colección indicada, en una terminal se elige de la lista.
 - `keys` y `host` actúan sobre el perfil elegido: los `.pub` y los hosts de cada perfil van en archivos separados, y `connect`, `host authorize` y `host rm` reconocen el perfil de cada host. `host list` muestra el perfil.
+- `host authorize` busca la llave de acceso (`--with` o la predeterminada) en todos los perfiles, para autorizar una llave con otra cuenta. En Windows, las instrucciones manuales ya no sugieren `ssh-copy-id`.
 - `host add --multiplex` reutiliza la conexión abierta (`ControlMaster`), salvo en Windows.
 - `connect` y `doctor` dicen qué cuenta activar en la app de Bitwarden cuando el agente no ofrece la llave de un host; `doctor` revisa además la sesión y los hosts de cada perfil.
 - `profile rm <nombre>` y `uninstall --profile <nombre>` quitan de este equipo solo lo de ese perfil. `uninstall` incluye los hosts de todos los perfiles y, con `--purge`, su inicio de sesión de `bw`.
