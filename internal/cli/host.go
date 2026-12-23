@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/platform"
 	"go.letkode.cl/bwkeyssh/internal/sshconfig"
 	"go.letkode.cl/bwkeyssh/internal/ui"
@@ -15,10 +16,9 @@ import (
 func newHostCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	cmd := &cobra.Command{
-		Use:   "host",
-		Short: "Administra los hosts SSH que usan las llaves de Bitwarden",
-		Long: "Escribe y mantiene los bloques Host en " + sshconfig.IncludeTarget() + ", que ~/.ssh/config incluye\n" +
-			"desde su primera línea. Todo lo que ya tenías en el config se conserva.",
+		Use:     "host",
+		Short:   msg.T("host.manages_the_ssh_hosts_that"),
+		Long:    fmt.Sprintf(msg.T("host.writes_and_maintains_the_host"), sshconfig.IncludeTarget()),
 		Example: "  " + name + " host add mi-servidor servidor.ejemplo.com deploy\n  " + name + " host list\n  " + name + " host rm mi-servidor",
 	}
 	cmd.AddCommand(newHostAddCmd(a), newHostListCmd(a), newHostRmCmd(a), newHostAuthorizeCmd(a))
@@ -63,7 +63,7 @@ func (a *app) hostTargets(ctx context.Context, plat platform.Platform, mode, def
 		mode = def
 	case "local", "windows", "both":
 	default:
-		return nil, ui.UsageError("usa windows, local o both", "--target no válido: %q", mode)
+		return nil, ui.UsageError(msg.T("host.use_windows_local_or_both"), msg.T("host.invalid_target_q"), mode)
 	}
 	switch plat.Kind() {
 	case platform.WSL:
@@ -74,10 +74,10 @@ func (a *app) hostTargets(ctx context.Context, plat platform.Platform, mode, def
 		home, err := plat.WindowsHome(ctx)
 		if err != nil {
 			if mode == "both" {
-				_, _ = fmt.Fprintf(a.stderr, "AVISO: no se pudo detectar la carpeta de Windows; solo se usa %s (%v)\n", local.sshDir, err)
+				_, _ = fmt.Fprintf(a.stderr, msg.T("host.warning_could_not_detect_the"), local.sshDir, err)
 				return []sshTarget{local}, nil
 			}
-			return nil, &ui.UserError{Msg: fmt.Sprintf("no se pudo detectar la carpeta de Windows: %v", err), Hint: "usa --target local", Code: ui.ExitError, Err: err}
+			return nil, &ui.UserError{Msg: fmt.Sprintf(msg.T("host.could_not_detect_the_windows"), err), Hint: msg.T("host.use_target_local"), Code: ui.ExitError, Err: err}
 		}
 		win := sshTarget{label: "Windows", sshDir: filepath.Join(home, ".ssh"), windows: true}
 		if mode == "windows" {
@@ -88,7 +88,7 @@ func (a *app) hostTargets(ctx context.Context, plat platform.Platform, mode, def
 		return []sshTarget{{label: "Windows", sshDir: plat.SSHDir(), windows: true}}, nil
 	default:
 		if mode == "windows" && explicit {
-			return nil, ui.UsageError("--target windows solo existe en WSL y Windows", "--target windows no aplica en este sistema")
+			return nil, ui.UsageError(msg.T("host.target_windows_only_exists_on"), "%s", msg.T("host.target_windows_does_not_apply"))
 		}
 		return []sshTarget{{label: "local", sshDir: plat.SSHDir()}}, nil
 	}

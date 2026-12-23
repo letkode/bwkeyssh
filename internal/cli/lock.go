@@ -7,15 +7,15 @@ import (
 	"github.com/spf13/cobra"
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/vault"
 )
 
 func newLockCmd(a *app) *cobra.Command {
 	return &cobra.Command{
-		Use:   "lock",
-		Short: "Bloquea Bitwarden y borra la sesión guardada",
-		Long: "Borra la caché de sesión de " + buildinfo.Name + " y ejecuta bw lock. Úsalo al terminar de trabajar\n" +
-			"con las llaves; la próxima vez se pedirá la contraseña maestra.",
+		Use:     "lock",
+		Short:   msg.T("lock.locks_bitwarden_and_deletes_the"),
+		Long:    fmt.Sprintf(msg.T("lock.deletes_the_session_cache_of"), buildinfo.Name),
 		Example: "  " + buildinfo.Name + " lock",
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -55,7 +55,7 @@ func newLockCmd(a *app) *cobra.Command {
 			if failed != nil {
 				return vaultUserError(failed)
 			}
-			_, err = fmt.Fprintln(a.stdout, "Bitwarden bloqueado y sesión borrada.")
+			_, err = fmt.Fprintln(a.stdout, msg.T("lock.bitwarden_locked_and_session_deleted"))
 			return err
 		},
 	}

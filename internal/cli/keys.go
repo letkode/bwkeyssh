@@ -9,6 +9,7 @@ import (
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 	"go.letkode.cl/bwkeyssh/internal/config"
 	"go.letkode.cl/bwkeyssh/internal/keys"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 	"go.letkode.cl/bwkeyssh/internal/vault"
 	"golang.org/x/crypto/ssh"
@@ -18,7 +19,7 @@ func newKeysCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	cmd := &cobra.Command{
 		Use:   "keys",
-		Short: "Lista, genera .pub, importa y exporta llaves SSH de Bitwarden",
+		Short: msg.T("keys.lists_generates_pub_files_imports"),
 		Example: "  " + name + " keys list\n  " + name + " keys pub -a\n  " + name + " keys import ~/.ssh\n" +
 			"  " + name + " keys export mi-servidor -f ppk",
 		Args: noArgs,
@@ -71,10 +72,9 @@ func typeOf(it vault.Item) string {
 func newKeysListCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	cmd := &cobra.Command{
-		Use:   "list",
-		Short: "Lista las llaves SSH guardadas en Bitwarden",
-		Long: "Lista las llaves SSH (elementos de tipo llave SSH) de la bóveda: nombre sin prefijo, tipo,\n" +
-			"huella y alcance. Sincroniza antes; si no puede, avisa y usa los datos locales.",
+		Use:     "list",
+		Short:   msg.T("keys.lists_the_ssh_keys_saved"),
+		Long:    msg.T("keys.lists_the_ssh_keys_ssh"),
 		Example: "  " + name + " keys list\n  " + name + " keys list --scope all --json",
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -110,7 +110,7 @@ func newKeysListCmd(a *app) *cobra.Command {
 				return writeJSON(a.stdout, rows)
 			}
 			if len(rows) == 0 {
-				_, err = fmt.Fprintf(a.stdout, "No hay llaves SSH en Bitwarden (alcance: %s).\n", scope.Kind)
+				_, err = fmt.Fprintf(a.stdout, msg.T("keys.there_are_no_ssh_keys"), scope.Kind)
 				return err
 			}
 			tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
@@ -121,7 +121,7 @@ func newKeysListCmd(a *app) *cobra.Command {
 			return tw.Flush()
 		},
 	}
-	cmd.Flags().String("scope", "", "personal, org o all (por defecto: bitwarden.scope)")
+	cmd.Flags().String("scope", "", msg.T("keys.personal_org_or_all_default"))
 	return cmd
 }
 
@@ -143,14 +143,14 @@ func findItems(items []vault.Item, prefix string, names []string) ([]vault.Item,
 			out = append(out, matches[0])
 		case 0:
 			return nil, &ui.UserError{
-				Msg:  fmt.Sprintf("no hay una llave llamada %q en Bitwarden", want),
+				Msg:  fmt.Sprintf(msg.T("keys.there_is_no_key_called"), want),
 				Hint: "disponibles: " + strings.Join(displayNames(items, prefix), ", "),
 				Code: ui.ExitError,
 			}
 		default:
 			return nil, &ui.UserError{
-				Msg:  fmt.Sprintf("hay %d llaves llamadas %q en Bitwarden", len(matches), want),
-				Hint: "renombra una de ellas en Bitwarden",
+				Msg:  fmt.Sprintf(msg.T("keys.there_are_d_keys_called"), len(matches), want),
+				Hint: msg.T("keys.rename_one_of_them_in"),
 				Code: ui.ExitError,
 			}
 		}
