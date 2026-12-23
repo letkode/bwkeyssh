@@ -44,6 +44,9 @@ Antes de dar una tarea por terminada: `make test lint vuln`.
 - Mensajes al usuario en **español**; identificadores, comentarios y commits en **inglés**.
 - Errores: `fmt.Errorf("context: %w", err)`; errores para el usuario con `ui.UserError{Msg, Hint}`.
 - Códigos de salida: 0 ok, 1 error, 2 uso incorrecto, 3 Bitwarden bloqueado o sin sesión, 4 agente no disponible.
+- Imports: un bloque para la biblioteca estándar y un solo bloque ordenado para todo lo demás (terceros y propios juntos).
+- El módulo es `go.letkode.cl/bwkeyssh`. Actualización, firma de releases, `buildinfo` y el informe de `doctor` vienen de
+  `go.letkode.cl/cli-kit`; aquí solo queda lo propio (`internal/update`: llave pública y descarga del CLI de Bitwarden).
 - Pruebas por tabla de casos. Las pruebas que dependen de `ssh-keygen`, `puttygen` o de una plataforma concreta se saltan con `t.Skip` si no aplica.
 - Commits con Conventional Commits (`feat(keys): add PPK v3 writer`), al menos uno por tarea.
 - Código específico de un sistema en archivos con build tags (`_windows.go`, `_linux.go`, `_darwin.go`) dentro de `internal/platform` o `internal/agent`.
