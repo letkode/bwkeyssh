@@ -15,6 +15,7 @@ import (
 	"go.letkode.cl/bwkeyssh/internal/agent"
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/platform"
 	"go.letkode.cl/bwkeyssh/internal/profile"
 	"go.letkode.cl/bwkeyssh/internal/sshconfig"
@@ -29,7 +30,9 @@ const localBinPath = `case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PAT
 const nodeOptionsExport = `export NODE_OPTIONS="--dns-result-order=ipv4first --no-network-family-autoselection"`
 
 // disableServiceHint is the PowerShell that frees the agent pipe for Bitwarden.
-const disableServiceHint = "en PowerShell como administrador: Stop-Service ssh-agent; Set-Service ssh-agent -StartupType Disabled"
+func disableServiceHint() string {
+	return msg.T("setup.in_powershell_as_administrator_stop")
+}
 
 // minBWVersion is the oldest bw supported.
 const minBWVersion = "2025.1.2"
@@ -77,13 +80,9 @@ func newSetupCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	var opts setupOptions
 	cmd := &cobra.Command{
-		Use:   "setup",
-		Short: "Deja el equipo listo para usar el agente SSH de Bitwarden",
-		Long: "Revisa bw y el agente, instala en WSL el puente como servicio de usuario, agrega al perfil del shell un bloque\n" +
-			"marcado (SSH_AUTH_SOCK, NODE_OPTIONS y la función sshb), asegura el Include de la configuración SSH y\n" +
-			"comprueba cuántas llaves se ven. Se puede repetir: solo cambia lo que falta, con respaldo .bak-<fecha>.\n\n" +
-			"Si falta algo (bw, linger, el servicio ssh-agent de Windows por deshabilitar) lo ofrece y solo actúa si dices\n" +
-			"que sí; sin terminal, solo con --install-missing. En WSL descarga el ejecutable de Windows de esta versión.",
+		Use:     "setup",
+		Short:   msg.T("setup.gets_the_machine_ready_to"),
+		Long:    msg.T("setup.checks_bw_and_the_agent"),
 		Example: "  " + name + " setup\n  " + name + " setup --windows-exe ~/" + name + "_windows_amd64.exe",
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -103,14 +102,14 @@ func newSetupCmd(a *app) *cobra.Command {
 			}
 			s.run()
 			if s.errors > 0 {
-				return &ui.UserError{Msg: fmt.Sprintf("la configuración quedó incompleta: %d paso(s) con error", s.errors), Code: ui.ExitError}
+				return &ui.UserError{Msg: fmt.Sprintf(msg.T("setup.the_setup_is_incomplete_d"), s.errors), Code: ui.ExitError}
 			}
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&opts.replaceLegacy, "replace-legacy", false, "reemplaza la versión anterior (servicio y bloques del perfil) sin preguntar")
-	cmd.Flags().BoolVar(&opts.installMissing, "install-missing", false, "instala o activa lo que falte sin preguntar")
-	cmd.Flags().StringVar(&opts.windowsExe, "windows-exe", "", "WSL: ejecutable de Windows a instalar")
+	cmd.Flags().BoolVar(&opts.replaceLegacy, "replace-legacy", false, msg.T("setup.replaces_the_previous_version_service"))
+	cmd.Flags().BoolVar(&opts.installMissing, "install-missing", false, msg.T("setup.installs_or_turns_on_whatever"))
+	cmd.Flags().StringVar(&opts.windowsExe, "windows-exe", "", msg.T("setup.wsl_windows_executable_to_install"))
 	return cmd
 }
 
@@ -168,8 +167,8 @@ func (s *setupRun) checkBW() {
 		dest := s.bwInstallPath()
 		switch {
 		case fileExists(dest):
-			s.warn("bw está en %s, que no está en el PATH de esta terminal", dest)
-		case s.consent("Falta bw, el CLI de Bitwarden. ¿Descargarlo de Bitwarden e instalarlo en " + dest + "?"):
+			s.warn(msg.T("setup.bw_is_at_s_which"), dest)
+		case s.consent(fmt.Sprintf(msg.T("setup.bw_the_bitwarden_cli_is"), dest)):
 			client := update.BWClient{Repo: update.BitwardenRepo}
 			if s.bwReleases != nil {
 				client = s.bwReleases()
@@ -177,12 +176,12 @@ func (s *setupRun) checkBW() {
 			_, _ = fmt.Fprintln(s.stderr, "Descargando bw…")
 			version, err := client.FetchBW(s.ctx, goosOf(s.plat.Kind()), runtime.GOARCH, dest)
 			if err != nil {
-				s.fail("no se pudo instalar bw: %v; instálalo desde https://bitwarden.com/help/cli/", err)
+				s.fail(msg.T("setup.could_not_install_bw_v"), err)
 				return
 			}
-			s.ok("bw %s descargado de Bitwarden y verificado: %s", version, dest)
+			s.ok(msg.T("setup.bw_s_downloaded_from_bitwarden"), version, dest)
 		default:
-			s.fail("no se encontró bw: repite setup y acepta instalarlo (o usa --install-missing), o instálalo desde https://bitwarden.com/help/cli/")
+			s.fail("%s", msg.T("setup.bw_was_not_found_run"))
 			return
 		}
 		s.bw = dest
@@ -191,9 +190,9 @@ func (s *setupRun) checkBW() {
 	}
 	switch version := strings.TrimSpace(string(out)); {
 	case err != nil:
-		s.fail("bw no responde: %v", err)
+		s.fail(msg.T("setup.bw_does_not_answer_v"), err)
 	case bwTooOld(version):
-		s.warn("bw %s es anterior a la %s, la mínima admitida: actualízalo", version, minBWVersion)
+		s.warn(msg.T("setup.bw_s_is_older_than"), version, minBWVersion)
 	default:
 		s.ok("bw %s", version)
 	}
@@ -209,17 +208,17 @@ func (s *setupRun) checkWindowsAgentService() bool {
 	text := string(out)
 	switch {
 	case strings.Contains(text, "DISABLED"):
-		s.ok("el servicio ssh-agent de Windows está deshabilitado")
+		s.ok("%s", msg.T("setup.the_windows_ssh_agent_service_3"))
 	case strings.Contains(text, "1060"):
-		s.ok("Windows no tiene el servicio ssh-agent")
+		s.ok("%s", msg.T("setup.windows_does_not_have_the"))
 	case err != nil:
-		s.warn("no se pudo revisar el servicio ssh-agent de Windows (%v); debe estar deshabilitado", err)
+		s.warn(msg.T("setup.could_not_check_the_windows"), err)
 	default:
 		if s.disableWindowsAgentService() {
-			s.ok("servicio ssh-agent de Windows detenido y deshabilitado")
+			s.ok("%s", msg.T("setup.windows_ssh_agent_service_stopped"))
 			return true
 		}
-		s.fail("el servicio ssh-agent de Windows está activo y compite con Bitwarden; %s; luego repite setup", disableServiceHint)
+		s.fail(msg.T("setup.the_windows_ssh_agent_service_2"), disableServiceHint())
 		return false
 	}
 	return true
@@ -230,7 +229,7 @@ func (s *setupRun) checkWindowsAgentService() bool {
 func (s *setupRun) disableWindowsAgentService() bool {
 	// Without a terminal nobody is there to answer the Windows prompt.
 	if !s.askPrompter().Interactive() ||
-		!s.consent("El servicio ssh-agent de Windows compite con Bitwarden. ¿Deshabilitarlo? Windows pedirá permiso de administrador") {
+		!s.consent(msg.T("setup.the_windows_ssh_agent_service")) {
 		return false
 	}
 	_, err := s.runCommand(s.ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
@@ -254,9 +253,9 @@ func (s *setupRun) ensureInclude() {
 		case err != nil:
 			s.fail("%s: %v", t.configPath(), err)
 		case change == sshconfig.Unchanged:
-			s.ok("%s ya incluye los hosts administrados", t.configPath())
+			s.ok(msg.T("setup.s_already_includes_the_managed"), t.configPath())
 		default:
-			s.ok("%s incluye los hosts administrados", t.configPath())
+			s.ok(msg.T("setup.s_includes_the_managed_hosts"), t.configPath())
 		}
 	}
 }
@@ -289,7 +288,7 @@ func (s *setupRun) writeProfiles(bridge bridgeMode) {
 	if socket := s.socketForProfile(); socket != "" {
 		env = append(env, `export SSH_AUTH_SOCK="`+socket+`"`)
 	} else {
-		s.warn("no se encontró el agente de Bitwarden: SSH_AUTH_SOCK no se escribe; actívalo en la app y repite setup")
+		s.warn("%s", msg.T("setup.the_bitwarden_agent_was_not"))
 	}
 	if s.localBin {
 		env = append(env, localBinPath)
@@ -321,7 +320,7 @@ func (s *setupRun) writeProfiles(bridge bridgeMode) {
 			add(login, env)
 		}
 	default:
-		s.warn("el shell %s no se configura solo; agrega a su perfil:\n       %s", shell, strings.Join(full, "\n       "))
+		s.warn(msg.T("setup.the_shell_s_is_not"), shell, strings.Join(full, "\n       "))
 	}
 	for _, path := range order {
 		s.upsertBlock(profile.Editor{Now: s.now}, path, files[path])
@@ -334,9 +333,9 @@ func (s *setupRun) upsertBlock(ed profile.Editor, path string, body []string) {
 	case err != nil:
 		s.fail("%v", err)
 	case changed:
-		s.ok("perfil actualizado: %s (abre una terminal nueva)", path)
+		s.ok(msg.T("setup.profile_updated_s_open_a"), path)
 	default:
-		s.ok("perfil sin cambios: %s", path)
+		s.ok(msg.T("setup.profile_unchanged_s"), path)
 	}
 }
 
@@ -354,7 +353,7 @@ func (s *setupRun) writePowerShellProfiles() {
 		s.upsertBlock(profile.Editor{Now: s.now, CRLF: true}, path, body)
 	}
 	if found == 0 {
-		s.warn("no se encontró el perfil de PowerShell; agrega a tu perfil: %s", body[0])
+		s.warn(msg.T("setup.the_powershell_profile_was_not"), body[0])
 	}
 }
 
@@ -376,23 +375,23 @@ const allowProfiles = "Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy R
 func (s *setupRun) checkExecutionPolicy() {
 	switch policy := s.executionPolicy(s.ctx); policy {
 	case "Restricted":
-		if s.consent("PowerShell no ejecuta tu perfil (política Restricted), así que sshb no existiría. ¿Cambiar la política de tu usuario a RemoteSigned? No necesita administrador") {
+		if s.consent(msg.T("setup.powershell_does_not_run_your_2")) {
 			_, err := s.runCommand(s.ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", allowProfiles+" -Force")
 			if err == nil && s.executionPolicy(s.ctx) != "Restricted" {
-				s.ok("política de PowerShell de tu usuario: RemoteSigned (abre una PowerShell nueva)")
+				s.ok("%s", msg.T("setup.powershell_policy_of_your_user"))
 				return
 			}
 		}
-		s.warn("PowerShell no ejecuta tu perfil (política Restricted) y sshb no existirá; en PowerShell: %s", allowProfiles)
+		s.warn(msg.T("setup.powershell_does_not_run_your"), allowProfiles)
 	case "AllSigned":
-		s.warn("la política AllSigned de PowerShell exige firmar tu perfil: sshb no se cargará; usa %s connect", buildinfo.Name)
+		s.warn(msg.T("setup.the_powershell_allsigned_policy_requires"), buildinfo.Name)
 	}
 }
 
 func (s *setupRun) verifyAgent(bridge bridgeMode) {
 	addresses := agent.Candidates(s.plat.Kind(), s.plat.HomeDir(), s.cfg.Agent.Socket, s.getenv("SSH_AUTH_SOCK"))
 	if bridge == bridgeFromProfile {
-		s.warn("el puente arranca al abrir una terminal nueva; compruébalo allí con: ssh-add -l")
+		s.warn("%s", msg.T("setup.the_bridge_starts_when_a"))
 		return
 	}
 	var r agent.Result
@@ -406,11 +405,11 @@ func (s *setupRun) verifyAgent(bridge bridgeMode) {
 	}
 	switch r.Status {
 	case agent.HasKeys:
-		s.ok("el agente ofrece %d llave(s)", len(r.Keys))
+		s.ok(msg.T("setup.the_agent_offers_d_key"), len(r.Keys))
 	case agent.NoKeys:
-		s.warn("el agente responde sin llaves: desbloquea Bitwarden")
+		s.warn("%s", msg.T("setup.the_agent_answers_with_no"))
 	default:
-		s.fail("no responde ningún agente: abre Bitwarden y activa su agente SSH")
+		s.fail("%s", msg.T("setup.no_agent_answers_open_bitwarden"))
 		if s.app.opts.Verbose {
 			_, _ = fmt.Fprintf(s.stderr, "Detalle: %v\n", r.Err)
 		}
@@ -426,7 +425,7 @@ func (s *setupRun) checkSession() {
 		Status string `json:"status"`
 	}
 	if err != nil || json.Unmarshal(out, &status) != nil {
-		s.warn("no se pudo consultar la sesión de bw")
+		s.warn("%s", msg.T("setup.could_not_check_the_bw"))
 		return
 	}
 	if status.Status == "unauthenticated" {
@@ -434,8 +433,8 @@ func (s *setupRun) checkSession() {
 		if server := s.cfg.Bitwarden.Server; server != "" {
 			hint = "bw config server " + server + " && bw login"
 		}
-		s.warn("bw no tiene sesión iniciada; ejecuta: %s", hint)
+		s.warn(msg.T("setup.bw_is_not_logged_in"), hint)
 		return
 	}
-	s.ok("bw tiene la sesión iniciada")
+	s.ok("%s", msg.T("setup.bw_is_logged_in"))
 }

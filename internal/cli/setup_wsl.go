@@ -11,6 +11,7 @@ import (
 
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 	"go.letkode.cl/bwkeyssh/internal/fileutil"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/profile"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 	"go.letkode.cl/bwkeyssh/internal/update"
@@ -50,7 +51,7 @@ func fileExists(path string) bool {
 func (s *setupRun) installBridge() bridgeMode {
 	winHome, err := s.plat.WindowsHome(s.ctx)
 	if err != nil {
-		s.fail("no se pudo detectar la carpeta de Windows: %v", err)
+		s.fail(msg.T("setup_wsl.could_not_detect_the_windows"), err)
 		return bridgeNone
 	}
 	relay := windowsBinary(winHome)
@@ -63,7 +64,7 @@ func (s *setupRun) installBridge() bridgeMode {
 	}
 	self, err := s.executablePath()
 	if err != nil {
-		s.fail("no se pudo localizar este programa: %v", err)
+		s.fail(msg.T("setup_wsl.could_not_locate_this_program"), err)
 		return bridgeNone
 	}
 	command := []string{self, "bridge", "--relay", relay}
@@ -75,8 +76,7 @@ func (s *setupRun) installBridge() bridgeMode {
 	switch strings.TrimSpace(string(out)) {
 	case "running", "degraded", "starting":
 	default:
-		s.warn("systemd no está activo en WSL. Actívalo con «[boot] systemd=true» en /etc/wsl.conf y «wsl --shutdown»;\n" +
-			"       mientras tanto el puente se arranca desde el perfil del shell")
+		s.warn("%s", msg.T("setup_wsl.systemd_is_not_active_on"))
 		return bridgeFromProfile
 	}
 	return s.installService(command)
@@ -115,11 +115,11 @@ func (s *setupRun) installService(command []string) bridgeMode {
 	s.enableLinger()
 	switch {
 	case changed:
-		s.ok("servicio del puente instalado: %s", unit)
+		s.ok(msg.T("setup_wsl.bridge_service_installed_s"), unit)
 	case s.updated:
-		s.ok("servicio del puente reiniciado con la versión nueva: %s", unit)
+		s.ok(msg.T("setup_wsl.bridge_service_restarted_with_the"), unit)
 	default:
-		s.ok("servicio del puente sin cambios: %s", unit)
+		s.ok(msg.T("setup_wsl.bridge_service_unchanged_s"), unit)
 	}
 	return bridgeService
 }
@@ -136,7 +136,7 @@ func (s *setupRun) enableLinger() {
 	}
 	manual := "sudo loginctl enable-linger " + s.getenv("USER")
 	interactive := s.askPrompter().Interactive()
-	if s.consent("¿Activar linger con sudo, para que el puente siga sin terminales abiertas? Puede pedir tu contraseña") {
+	if s.consent(msg.T("setup_wsl.turn_on_linger_with_sudo")) {
 		args := []string{"loginctl", "enable-linger", s.getenv("USER")}
 		if !interactive {
 			args = append([]string{"-n"}, args...) // never wait for a password
@@ -146,7 +146,7 @@ func (s *setupRun) enableLinger() {
 			return
 		}
 	}
-	s.warn("linger no está activo: el puente corre mientras haya una sesión de WSL abierta; actívalo con: %s", manual)
+	s.warn(msg.T("setup_wsl.linger_is_not_active_the"), manual)
 }
 
 // systemdQuote quotes one word of ExecStart.
@@ -216,33 +216,33 @@ func (s *setupRun) replaceLegacy() bool {
 	}
 	var found []string
 	if unit {
-		found = append(found, "servicio "+legacyUnit)
+		found = append(found, fmt.Sprintf(msg.T("setup_wsl.service_s"), legacyUnit))
 	}
 	for _, file := range []string{".bashrc", ".profile"} {
 		if names := blocks[file]; len(names) > 0 {
-			found = append(found, fmt.Sprintf("bloques %s en ~/%s", strings.Join(names, ", "), file))
+			found = append(found, fmt.Sprintf(msg.T("setup_wsl.blocks_s_in_s"), strings.Join(names, ", "), file))
 		}
 	}
-	s.warn("hay una versión anterior que usa el mismo socket: %s", strings.Join(found, "; "))
+	s.warn(msg.T("setup_wsl.there_is_a_previous_version"), strings.Join(found, "; "))
 
 	agreed := s.opts.replaceLegacy
 	if prompt := s.askPrompter(); !agreed && prompt.Interactive() {
 		answer, err := prompt.Confirm(ui.ConfirmQuestion{
-			Question:    ui.Question{Title: "¿Deshabilitar el servicio anterior y quitar esos bloques (con respaldo)?", Flag: "--replace-legacy"},
+			Question:    ui.Question{Title: msg.T("setup_wsl.disable_the_previous_service_and"), Flag: "--replace-legacy"},
 			Destructive: true,
 		})
 		agreed = err == nil && answer
 	}
 	if !agreed {
-		s.fail("el puente no se instaló para no chocar con la versión anterior; repite con --replace-legacy cuando quieras reemplazarla")
+		s.fail("%s", msg.T("setup_wsl.the_bridge_was_not_installed"))
 		return false
 	}
 	if unit {
 		if _, err := s.runCommand(s.ctx, "systemctl", "--user", "disable", "--now", legacyUnit); err != nil {
-			s.fail("no se pudo deshabilitar %s: %v", legacyUnit, err)
+			s.fail(msg.T("setup_wsl.could_not_disable_s_v"), legacyUnit, err)
 			return false
 		}
-		s.ok("servicio %s detenido y deshabilitado (sus archivos no se borran)", legacyUnit)
+		s.ok(msg.T("setup_wsl.service_s_stopped_and_disabled"), legacyUnit)
 	}
 	ed := profile.Editor{Now: s.now}
 	for file, names := range blocks {
@@ -253,9 +253,9 @@ func (s *setupRun) replaceLegacy() bool {
 				return false
 			}
 		}
-		s.ok("quitados de %s los bloques %s (respaldo .bak-<fecha>)", path, strings.Join(names, ", "))
+		s.ok(msg.T("setup_wsl.removed_from_s_the_blocks"), path, strings.Join(names, ", "))
 	}
-	s.ok("para volver atrás: restaura los respaldos y ejecuta systemctl --user enable --now %s", legacyUnit)
+	s.ok(msg.T("setup_wsl.to_go_back_restore_the"), legacyUnit)
 	return true
 }
 
@@ -297,7 +297,7 @@ func (s *setupRun) installWindowsBinary(dest string) error {
 	want := buildinfo.Version + " (" + buildinfo.Commit + ")"
 	source := s.windowsExeSource()
 	if got, err := s.versionOf(dest); err == nil && got == want {
-		s.ok("ejecutable de Windows al día: %s", dest)
+		s.ok(msg.T("setup_wsl.windows_executable_up_to_date"), dest)
 		return nil
 	}
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil { //nolint:gosec // a program folder
@@ -307,27 +307,27 @@ func (s *setupRun) installWindowsBinary(dest string) error {
 	defer func() { _ = os.Remove(staged) }() // no-op once renamed
 	if source != "" {
 		if err := copyFile(source, staged); err != nil {
-			return fmt.Errorf("no se pudo copiar %s: %w", source, err)
+			return fmt.Errorf(msg.T("setup_wsl.could_not_copy_s_w"), source, err)
 		}
 	} else {
 		if err := s.downloadWindowsBinary(staged); err != nil {
-			return fmt.Errorf("falta el ejecutable de Windows de la versión %s y no se pudo descargar (%w): descarga %s del release y repite con --windows-exe <ruta>",
+			return fmt.Errorf(msg.T("setup_wsl.the_windows_executable_of_version"),
 				want, err, assetName("windows"))
 		}
 		source = assetName("windows")
 	}
 	got, err := s.versionOf(staged)
 	if err != nil {
-		return fmt.Errorf("%s no se pudo ejecutar desde WSL: %w", source, err)
+		return fmt.Errorf(msg.T("setup_wsl.s_could_not_be_run"), source, err)
 	}
 	if got != want {
-		return fmt.Errorf("%s es la versión %s y este programa es la %s: usa el ejecutable del mismo release", source, got, want)
+		return fmt.Errorf(msg.T("setup_wsl.s_is_version_s_and"), source, got, want)
 	}
 	if err := update.Replace(dest, staged); err != nil {
-		return fmt.Errorf("no se pudo instalar %s: %w", dest, err)
+		return fmt.Errorf(msg.T("setup_wsl.could_not_install_s_w"), dest, err)
 	}
 	s.updated = true
-	s.ok("ejecutable de Windows instalado: %s", dest)
+	s.ok(msg.T("setup_wsl.windows_executable_installed_s"), dest)
 	return nil
 }
 
