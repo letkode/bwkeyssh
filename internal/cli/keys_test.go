@@ -458,17 +458,17 @@ func TestKeysImportTestdata(t *testing.T) {
 			t.Errorf("notes = %q", n.Notes)
 		}
 	}
-	for _, status := range []string{statusImported, statusDuplicate, statusSkipped} {
+	for _, status := range []string{statusImported(), statusDuplicate(), statusSkipped()} {
 		if !strings.Contains(out, status) {
 			t.Errorf("summary lacks %s:\n%s", status, out)
 		}
 	}
 	for _, skipped := range []string{"cert.crt", "request.csr", "notes.txt", "empty", "ed25519.pub", "ed25519_rfc4716.pub"} {
-		if !regexpLine(out, statusSkipped, skipped) {
+		if !regexpLine(out, statusSkipped(), skipped) {
 			t.Errorf("%s must be OMITIDA:\n%s", skipped, out)
 		}
 	}
-	if strings.Contains(out, statusFailed+" ") && !strings.Contains(out, "0 "+statusFailed) {
+	if strings.Contains(out, statusFailed()+" ") && !strings.Contains(out, "0 "+statusFailed()) {
 		t.Errorf("unexpected failures:\n%s", out)
 	}
 
@@ -477,11 +477,11 @@ func TestKeysImportTestdata(t *testing.T) {
 	if code := w.run("keys", "import", fixtures, "--passphrase-file", pass); code != ui.ExitOK {
 		t.Fatalf("second run exit %d: %s", code, w.errOut.String())
 	}
-	if len(w.vault.Created) != 0 || strings.Contains(w.out.String(), "\n"+statusImported+" ") || strings.HasPrefix(w.out.String(), statusImported+" ") {
+	if len(w.vault.Created) != 0 || strings.Contains(w.out.String(), "\n"+statusImported()+" ") || strings.HasPrefix(w.out.String(), statusImported()+" ") {
 		t.Fatalf("a second run must create nothing:\n%s", w.out.String())
 	}
-	if !strings.Contains(w.out.String(), statusExists) {
-		t.Fatalf("second run must report %s:\n%s", statusExists, w.out.String())
+	if !strings.Contains(w.out.String(), statusExists()) {
+		t.Fatalf("second run must report %s:\n%s", statusExists(), w.out.String())
 	}
 
 	// No private key was written anywhere this test can reach.
@@ -511,7 +511,7 @@ func TestKeysImportDryRun(t *testing.T) {
 	if len(w.vault.Created) != 0 || w.vault.Called("Create") != 0 {
 		t.Fatalf("--dry-run called create: %v", w.vault.Calls)
 	}
-	if !strings.Contains(w.out.String(), statusWouldBe) || !strings.Contains(w.out.String(), "simulación") {
+	if !strings.Contains(w.out.String(), statusWouldBe()) || !strings.Contains(w.out.String(), "simulación") {
 		t.Fatalf("out:\n%s", w.out.String())
 	}
 }
@@ -551,8 +551,8 @@ func TestKeysImportKnownEncryptedKeyNeedsNoPassphrase(t *testing.T) {
 	if code != ui.ExitOK {
 		t.Fatalf("exit %d: %s\n%s", code, w.errOut.String(), w.out.String())
 	}
-	if !strings.Contains(w.out.String(), statusExists) || len(w.vault.Created) != 0 {
-		t.Fatalf("want %s and nothing created:\n%s", statusExists, w.out.String())
+	if !strings.Contains(w.out.String(), statusExists()) || len(w.vault.Created) != 0 {
+		t.Fatalf("want %s and nothing created:\n%s", statusExists(), w.out.String())
 	}
 }
 

@@ -15,6 +15,7 @@ import (
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 	"go.letkode.cl/bwkeyssh/internal/config"
 	"go.letkode.cl/bwkeyssh/internal/keys"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 	"go.letkode.cl/bwkeyssh/internal/vault"
 	"golang.org/x/crypto/ssh"
@@ -23,14 +24,12 @@ import (
 const maxKeyFileSize = 1 << 20 // bigger files are not keys
 
 // Result words of "keys import".
-const (
-	statusImported  = "IMPORTADA"
-	statusWouldBe   = "IMPORTARÍA"
-	statusExists    = "YA EXISTE"
-	statusDuplicate = "DUPLICADA"
-	statusSkipped   = "OMITIDA"
-	statusFailed    = "FALLÓ"
-)
+func statusImported() string  { return msg.T("keys_import.status_imported") }
+func statusWouldBe() string   { return msg.T("keys_import.status_would_be") }
+func statusExists() string    { return msg.T("keys_import.status_exists") }
+func statusDuplicate() string { return msg.T("keys_import.status_duplicate") }
+func statusSkipped() string   { return msg.T("keys_import.status_skipped") }
+func statusFailed() string    { return msg.T("keys_import.status_failed") }
 
 type importEntry struct {
 	path        string
@@ -52,15 +51,10 @@ func newKeysImportCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	var opts importOptions
 	cmd := &cobra.Command{
-		Use:   "import [rutas...]",
-		Short: "Importa llaves privadas de archivos o carpetas a Bitwarden",
-		Long: "Lee llaves privadas (OpenSSH, PEM, PKCS#8, PPK) de los archivos o carpetas indicados, o de keys.import_dir,\n" +
-			"y crea en Bitwarden las que no existen (se compara por huella, tras sincronizar). Los archivos con la misma\n" +
-			"llave en distintos formatos se agrupan: el primero da el nombre. Las llaves públicas, los certificados y\n" +
-			"lo que no es una llave se omiten. Si falla la sincronización no se crea nada.\n\n" +
-			"Las llaves con passphrase la piden en la terminal; sin terminal usa --passphrase-file.",
-		Example: "  " + name + " keys import ~/.ssh --dry-run\n  " + name + " keys import ./llaves/mi-servidor.pem\n" +
-			"  " + name + " keys import ~/respaldo --remove-originals",
+		Use:     "import [rutas...]",
+		Short:   msg.T("keys_import.imports_private_keys_from_files"),
+		Long:    msg.T("keys_import.reads_private_keys_openssh_pem"),
+		Example: fmt.Sprintf(msg.T("keys_import.s_keys_import_ssh_dry"), name, name, name),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			overrides := overridesFrom(cmd, map[string]string{"org": "bitwarden.organization", "collection": "bitwarden.collection"})
 			if cmd.Flags().Changed("org") {
@@ -73,11 +67,11 @@ func newKeysImportCmd(a *app) *cobra.Command {
 			return a.runImport(cmd.Context(), l.Config, args, opts)
 		},
 	}
-	cmd.Flags().BoolVar(&opts.dryRun, "dry-run", false, "muestra qué haría sin crear nada")
-	cmd.Flags().BoolVar(&opts.removeOriginal, "remove-originals", false, "borra los archivos cuya llave quedó confirmada en Bitwarden")
-	cmd.Flags().StringVar(&opts.passphraseFile, "passphrase-file", "", "archivo con la passphrase de las llaves cifradas")
-	cmd.Flags().String("org", "", "organización de destino (nombre o ID)")
-	cmd.Flags().String("collection", "", "colección de destino (nombre o ID)")
+	cmd.Flags().BoolVar(&opts.dryRun, "dry-run", false, msg.T("keys_import.shows_what_it_would_do"))
+	cmd.Flags().BoolVar(&opts.removeOriginal, "remove-originals", false, msg.T("keys_import.deletes_the_files_whose_key"))
+	cmd.Flags().StringVar(&opts.passphraseFile, "passphrase-file", "", msg.T("keys_import.file_with_the_passphrase_of"))
+	cmd.Flags().String("org", "", msg.T("keys_import.destination_organization_name_or_id"))
+	cmd.Flags().String("collection", "", msg.T("keys_import.destination_collection_name_or_id"))
 	return cmd
 }
 
@@ -87,7 +81,7 @@ func importFiles(paths []string) ([]string, error) {
 	for _, p := range paths {
 		fi, err := os.Stat(p)
 		if err != nil {
-			return nil, &ui.UserError{Msg: fmt.Sprintf("no se puede leer %s: %v", p, err), Code: ui.ExitError}
+			return nil, &ui.UserError{Msg: fmt.Sprintf(msg.T("keys_import.cannot_read_s_v"), p, err), Code: ui.ExitError}
 		}
 		if !fi.IsDir() {
 			files = append(files, p)
@@ -95,7 +89,7 @@ func importFiles(paths []string) ([]string, error) {
 		}
 		entries, err := os.ReadDir(p)
 		if err != nil {
-			return nil, &ui.UserError{Msg: fmt.Sprintf("no se puede leer la carpeta %s: %v", p, err), Code: ui.ExitError}
+			return nil, &ui.UserError{Msg: fmt.Sprintf(msg.T("keys_import.cannot_read_the_folder_s"), p, err), Code: ui.ExitError}
 		}
 		for _, e := range entries {
 			if e.Type().IsRegular() {
@@ -123,7 +117,7 @@ func (a *app) runImport(ctx context.Context, cfg config.Config, args []string, o
 	paths := args
 	if len(paths) == 0 {
 		if cfg.Keys.ImportDir == "" {
-			return ui.MissingError(ui.Question{Title: "archivos o carpetas a importar", Flag: "las rutas como argumentos (o keys.import_dir en la configuración)"})
+			return ui.MissingError(ui.Question{Title: msg.T("keys_import.files_or_folders_to_import"), Flag: msg.T("keys_import.the_paths_as_arguments_or")})
 		}
 		paths = []string{cfg.Keys.ImportDir}
 	}
@@ -139,7 +133,7 @@ func (a *app) runImport(ctx context.Context, cfg config.Config, args []string, o
 		return err
 	}
 	if len(files) == 0 {
-		return &ui.UserError{Msg: "no hay archivos que importar en las rutas indicadas", Code: ui.ExitError}
+		return &ui.UserError{Msg: msg.T("keys_import.there_are_no_files_to"), Code: ui.ExitError}
 	}
 
 	v, err := a.openVault(ctx, cfg, syncRequired)
@@ -171,12 +165,12 @@ func (a *app) runImport(ctx context.Context, cfg config.Config, args []string, o
 	}
 	var failed int
 	for _, e := range entries {
-		if e.status == statusFailed {
+		if e.status == statusFailed() {
 			failed++
 		}
 	}
 	if failed > 0 {
-		return &ui.UserError{Msg: fmt.Sprintf("%d archivo(s) fallaron", failed), Code: ui.ExitError}
+		return &ui.UserError{Msg: fmt.Sprintf(msg.T("keys_import.d_file_s_failed"), failed), Code: ui.ExitError}
 	}
 	return nil
 }
@@ -191,26 +185,26 @@ func (a *app) importTarget(ctx context.Context, v vault.Vault, cfg config.Config
 	var t importTarget
 	if cfg.Bitwarden.Organization == "" {
 		if cfg.Bitwarden.Collection != "" {
-			return t, ui.UsageError("indica también --org", "--collection necesita una organización")
+			return t, ui.UsageError(msg.T("keys_import.give_org_too"), "%s", msg.T("keys_import.collection_needs_an_organization"))
 		}
 		return t, nil
 	}
 	id, err := v.ResolveOrganization(ctx, cfg.Bitwarden.Organization)
 	if err != nil {
-		return t, vaultNotFound(err, "organización")
+		return t, vaultNotFound(err, msg.T("keys_import.organization"))
 	}
 	t.orgID = id
 	if cfg.Bitwarden.Collection == "" {
 		prompt := a.askPrompter()
 		if !prompt.Interactive() {
-			return t, ui.UsageError("indícala con --collection", "las llaves de una organización necesitan una colección")
+			return t, ui.UsageError(msg.T("keys_import.give_it_with_collection"), "%s", msg.T("keys_import.the_keys_of_an_organization"))
 		}
 		colls, err := v.ListCollections(ctx, id)
 		if err != nil {
 			return t, vaultUserError(err)
 		}
 		if len(colls) == 0 {
-			return t, &ui.UserError{Msg: "la organización no tiene ninguna colección que puedas usar", Code: ui.ExitError}
+			return t, &ui.UserError{Msg: msg.T("keys_import.the_organization_has_no_collection"), Code: ui.ExitError}
 		}
 		coll, err := pickRef(prompt, ui.Question{Title: titleCollection(), Flag: "--collection"}, "", colls)
 		if err != nil {
@@ -220,7 +214,7 @@ func (a *app) importTarget(ctx context.Context, v vault.Vault, cfg config.Config
 		return t, nil
 	}
 	if t.collectionID, err = v.ResolveCollection(ctx, id, cfg.Bitwarden.Collection); err != nil {
-		return t, vaultNotFound(err, "colección")
+		return t, vaultNotFound(err, msg.T("keys_import.collection"))
 	}
 	return t, nil
 }
@@ -251,12 +245,12 @@ func (a *app) passphraseSource(file string) keys.PassphraseFunc {
 		if file != "" {
 			data, err := os.ReadFile(file) //nolint:gosec // the file the user pointed to
 			if err != nil {
-				return nil, &ui.UserError{Msg: fmt.Sprintf("no se puede leer %s: %v", file, err), Code: ui.ExitError}
+				return nil, &ui.UserError{Msg: fmt.Sprintf(msg.T("keys_import.cannot_read_s_v"), file, err), Code: ui.ExitError}
 			}
 			return []byte(strings.TrimRight(string(data), "\r\n")), nil
 		}
 		p := a.askPrompter()
-		secret, err := p.Password(ui.Question{Title: "Passphrase de la llave", Flag: "--passphrase-file"})
+		secret, err := p.Password(ui.Question{Title: msg.T("keys_import.key_passphrase"), Flag: "--passphrase-file"})
 		if err != nil {
 			return nil, err
 		}
@@ -269,7 +263,7 @@ func (a *app) importOne(ctx context.Context, v vault.Vault, cfg config.Config, t
 	passFn keys.PassphraseFunc, existing map[string]string, names map[string]bool, seen map[string]*importEntry, dryRun bool) *importEntry {
 	e := &importEntry{path: path}
 	fail := func(format string, args ...any) *importEntry {
-		e.status, e.detail = statusFailed, fmt.Sprintf(format, args...)
+		e.status, e.detail = statusFailed(), fmt.Sprintf(format, args...)
 		return e
 	}
 
@@ -278,7 +272,7 @@ func (a *app) importOne(ctx context.Context, v vault.Vault, cfg config.Config, t
 		return fail("%v", err)
 	}
 	if fi.Size() > maxKeyFileSize {
-		e.status, e.detail = statusSkipped, "demasiado grande para ser una llave"
+		e.status, e.detail = statusSkipped(), msg.T("keys_import.too_big_to_be_a")
 		return e
 	}
 	data, err := os.ReadFile(path) //nolint:gosec // the file the user asked to import
@@ -290,13 +284,13 @@ func (a *app) importOne(ctx context.Context, v vault.Vault, cfg config.Config, t
 	format, _ := keys.Detect(data)
 	switch format { //nolint:exhaustive // the private formats fall through to parsing
 	case keys.PublicOpenSSH, keys.PublicSSH2:
-		e.status, e.detail = statusSkipped, "es una llave pública"
+		e.status, e.detail = statusSkipped(), msg.T("keys_import.it_is_a_public_key")
 		return e
 	case keys.Certificate:
-		e.status, e.detail = statusSkipped, "es un certificado, no una llave"
+		e.status, e.detail = statusSkipped(), msg.T("keys_import.it_is_a_certificate_not")
 		return e
 	case keys.Unknown:
-		e.status, e.detail = statusSkipped, "no es una llave SSH reconocida"
+		e.status, e.detail = statusSkipped(), msg.T("keys_import.it_is_not_a_recognized")
 		return e
 	}
 
@@ -325,19 +319,19 @@ func (a *app) importOne(ctx context.Context, v vault.Vault, cfg config.Config, t
 	}
 	e.fingerprint = keys.Fingerprint(pub)
 	if checked && e.fingerprint != preFingerprint {
-		return fail("la llave pública del archivo no coincide con la privada")
+		return fail("%s", msg.T("keys_import.the_public_key_in_the"))
 	}
 	if !checked && a.resolveKnown(e, path, existing, seen) {
 		return e
 	}
 	if !validKeyName(e.name) {
-		return fail("el nombre %q no sirve como nombre de llave", e.name)
+		return fail(msg.T("keys_import.the_name_q_cannot_be"), e.name)
 	}
 	if names[strings.ToLower(e.name)] {
-		return fail("ya hay en Bitwarden otra llave llamada %q; renombra el archivo", e.name)
+		return fail(msg.T("keys_import.there_is_already_another_key"), e.name)
 	}
 	if dryRun {
-		e.status, e.detail = statusWouldBe, "como "+cfg.Bitwarden.ItemPrefix+e.name
+		e.status, e.detail = statusWouldBe(), "como "+cfg.Bitwarden.ItemPrefix+e.name
 		return e
 	}
 
@@ -348,10 +342,10 @@ func (a *app) importOne(ctx context.Context, v vault.Vault, cfg config.Config, t
 	defer clear(private)
 	n := a.newItem(cfg, target, e.name, "Importada", private, pub, e.fingerprint)
 	if _, err := v.CreateSSHKey(ctx, n); err != nil {
-		return fail("no se pudo crear en Bitwarden: %v", vaultUserError(err))
+		return fail(msg.T("keys_import.could_not_create_it_in"), vaultUserError(err))
 	}
 	names[strings.ToLower(e.name)] = true
-	e.status, e.detail, e.inVault = statusImported, "como "+n.Name, true
+	e.status, e.detail, e.inVault = statusImported(), "como "+n.Name, true
 	return e
 }
 
@@ -360,13 +354,13 @@ func (a *app) importOne(ctx context.Context, v vault.Vault, cfg config.Config, t
 // key as seen and reports false.
 func (a *app) resolveKnown(e *importEntry, path string, existing map[string]string, seen map[string]*importEntry) bool {
 	if owner, ok := seen[e.fingerprint]; ok {
-		e.status, e.detail, e.name, e.inVault = statusDuplicate, "de "+owner.name, owner.name, owner.inVault
+		e.status, e.detail, e.name, e.inVault = statusDuplicate(), fmt.Sprintf(msg.T("keys_import.of_s"), owner.name), owner.name, owner.inVault
 		return true
 	}
 	e.name = keyNameFromFile(path)
 	seen[e.fingerprint] = e
 	if display, ok := existing[e.fingerprint]; ok {
-		e.status, e.detail, e.name, e.inVault = statusExists, "como "+display, display, true
+		e.status, e.detail, e.name, e.inVault = statusExists(), "como "+display, display, true
 		return true
 	}
 	return false
@@ -378,7 +372,7 @@ func (a *app) resolveKnown(e *importEntry, path string, existing map[string]stri
 func (a *app) newItem(cfg config.Config, target importTarget, name, origin string, private []byte, pub ssh.PublicKey, fingerprint string) vault.NewItem {
 	n := vault.NewItem{
 		Name:           cfg.Bitwarden.ItemPrefix + name,
-		Notes:          fmt.Sprintf("%s el %s\n\nConfig: IdentityFile ~/.ssh/%s.pub", origin, a.now().Format("2006-01-02"), name),
+		Notes:          fmt.Sprintf(msg.T("keys_import.s_on_s_config_identityfile"), origin, a.now().Format("2006-01-02"), name),
 		PrivateKey:     private,
 		PublicKey:      keys.AuthorizedKey(pub, name),
 		Fingerprint:    fingerprint,
@@ -404,7 +398,7 @@ func (a *app) parseWithRetries(data []byte, passFn keys.PassphraseFunc) (crypto.
 	for attempt := 1; ; attempt++ {
 		signer, comment, err := keys.Parse(data, passFn)
 		if errors.Is(err, keys.ErrWrongPassphrase) && interactive && attempt < maxPasswordAttempts {
-			_, _ = fmt.Fprintln(a.stderr, "Passphrase incorrecta, inténtalo de nuevo.")
+			_, _ = fmt.Fprintln(a.stderr, msg.T("keys_import.wrong_passphrase_try_again"))
 			continue
 		}
 		return signer, comment, err
@@ -417,7 +411,7 @@ func importErrorText(err error) string {
 	case errors.Is(err, keys.ErrWrongPassphrase):
 		return "passphrase incorrecta"
 	case errors.Is(err, keys.ErrPassphraseRequired):
-		return "la llave tiene passphrase"
+		return msg.T("keys_import.the_key_has_a_passphrase")
 	case errors.As(err, &ue):
 		if ue.Hint != "" {
 			return ue.Msg + " (" + ue.Hint + ")"
@@ -437,15 +431,15 @@ func (a *app) printImportSummary(entries []*importEntry, dryRun bool) {
 		}
 		_, _ = fmt.Fprintln(a.stdout, line)
 	}
-	created := statusImported
+	created := statusImported()
 	if dryRun {
-		created = statusWouldBe
+		created = statusWouldBe()
 	}
 	_, _ = fmt.Fprintf(a.stdout, "\nTotales: %d %s, %d %s, %d %s, %d %s, %d %s\n",
-		counts[created], created, counts[statusExists], statusExists, counts[statusDuplicate], statusDuplicate,
-		counts[statusSkipped], statusSkipped, counts[statusFailed], statusFailed)
+		counts[created], created, counts[statusExists()], statusExists(), counts[statusDuplicate()], statusDuplicate(),
+		counts[statusSkipped()], statusSkipped(), counts[statusFailed()], statusFailed())
 	if dryRun {
-		_, _ = fmt.Fprintln(a.stdout, "(simulación: no se creó nada en Bitwarden)")
+		_, _ = fmt.Fprintln(a.stdout, msg.T("keys_import.dry_run_nothing_was_created"))
 	}
 }
 
@@ -453,13 +447,13 @@ func (a *app) printImportSummary(entries []*importEntry, dryRun bool) {
 // a fresh sync. Anything it cannot confirm is kept.
 func (a *app) removeOriginals(ctx context.Context, v vault.Vault, cfg config.Config, entries []*importEntry, dryRun bool) error {
 	if dryRun {
-		_, _ = fmt.Fprintln(a.stdout, "(simulación: no se borra ningún archivo)")
+		_, _ = fmt.Fprintln(a.stdout, msg.T("keys_import.dry_run_no_file_is"))
 		return nil
 	}
 	if err := v.Sync(ctx); err != nil {
 		return &ui.UserError{
-			Msg:  "no se pudo confirmar las llaves en Bitwarden; no se borró ningún archivo",
-			Hint: "vuelve a ejecutar con --remove-originals cuando haya conexión (las llaves ya importadas figuran como YA EXISTE)",
+			Msg:  msg.T("keys_import.could_not_confirm_the_keys"),
+			Hint: msg.T("keys_import.run_it_again_with_remove"),
 			Code: ui.ExitError, Err: err,
 		}
 	}
@@ -473,11 +467,11 @@ func (a *app) removeOriginals(ctx context.Context, v vault.Vault, cfg config.Con
 			continue
 		}
 		if _, ok := confirmed[e.fingerprint]; !ok {
-			_, _ = fmt.Fprintf(a.stdout, "CONSERVADA %s — la llave no figura en Bitwarden tras sincronizar\n", e.path)
+			_, _ = fmt.Fprintf(a.stdout, msg.T("keys_import.kept_s_the_key_is"), e.path)
 			continue
 		}
 		if err := shred(e.path); err != nil {
-			_, _ = fmt.Fprintf(a.stderr, "ERROR: no se pudo borrar %s: %v\n", e.path, err)
+			_, _ = fmt.Fprintf(a.stderr, msg.T("keys_import.error_could_not_delete_s"), e.path, err)
 			continue
 		}
 		_, _ = fmt.Fprintf(a.stdout, "BORRADA    %s\n", e.path)

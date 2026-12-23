@@ -15,6 +15,7 @@ import (
 	"go.letkode.cl/bwkeyssh/internal/config"
 	"go.letkode.cl/bwkeyssh/internal/fileutil"
 	"go.letkode.cl/bwkeyssh/internal/keys"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/platform"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 	"go.letkode.cl/bwkeyssh/internal/vault"
@@ -31,20 +32,14 @@ func newKeysExportCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	var opts exportOptions
 	cmd := &cobra.Command{
-		Use:   "export [nombre]",
-		Short: "Exporta una llave privada a un archivo (para herramientas que lo exigen)",
-		Long: "ÚNICO comando que escribe una llave privada en el disco, y solo por petición explícita.\n" +
-			"Formatos: openssh, pem (RSA→PKCS#1, ECDSA→SEC1, Ed25519→PKCS#8) y ppk (PuTTY, versión 2 o 3).\n" +
-			"El archivo queda con permisos 0600. Por defecto pide una passphrase para cifrarlo; usa\n" +
-			"--no-passphrase para dejarlo sin cifrar, o --passphrase-file sin terminal.\n" +
-			"Sin nombre o sin -f pregunta si hay terminal; sin terminal usa keys.export.format.",
-		Example: "  " + name + " keys export mi-servidor -f ppk -o ~/Descargas\n" +
-			"  " + name + " keys export mi-servidor -f pem --no-passphrase\n" +
-			"  " + name + " keys export mi-servidor -f ppk --ppk-version 2 --passphrase-file ./pass.txt",
-		Args: cobra.MaximumNArgs(1),
+		Use:     msg.T("keys_export.export_name"),
+		Short:   msg.T("keys_export.exports_a_private_key_to"),
+		Long:    msg.T("keys_export.the_only_command_that_writes"),
+		Example: fmt.Sprintf(msg.T("keys_export.s_keys_export_my_server"), name, name, name),
+		Args:    cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if opts.noPassphrase && opts.passphraseFile != "" {
-				return ui.UsageError(helpHint(cmd), "--no-passphrase y --passphrase-file no se pueden usar juntos")
+				return ui.UsageError(helpHint(cmd), "%s", msg.T("keys_export.no_passphrase_and_passphrase_file"))
 			}
 			overrides := overridesFrom(cmd, map[string]string{"format": "export.format", "ppk-version": "export.ppk_version"})
 			l, err := a.loadConfig(overrides)
@@ -58,12 +53,12 @@ func newKeysExportCmd(a *app) *cobra.Command {
 			return a.runExport(cmd.Context(), l.Config, asked, cmd.Flags().Changed("format"), opts)
 		},
 	}
-	cmd.Flags().StringP("format", "f", "", "openssh, pem o ppk (por defecto: export.format)")
-	cmd.Flags().StringVarP(&opts.outDir, "output", "o", ".", "carpeta de destino")
-	cmd.Flags().BoolVar(&opts.noPassphrase, "no-passphrase", false, "no cifra el archivo exportado")
-	cmd.Flags().Int("ppk-version", 3, "versión de PPK: 2 o 3 (por defecto: export.ppk_version)")
-	cmd.Flags().StringVar(&opts.passphraseFile, "passphrase-file", "", "archivo con la passphrase con la que se cifra")
-	cmd.Flags().BoolVar(&opts.force, "force", false, "sobrescribe el archivo si ya existe")
+	cmd.Flags().StringP("format", "f", "", msg.T("keys_export.openssh_pem_or_ppk_default"))
+	cmd.Flags().StringVarP(&opts.outDir, "output", "o", ".", msg.T("keys_export.destination_folder"))
+	cmd.Flags().BoolVar(&opts.noPassphrase, "no-passphrase", false, msg.T("keys_export.does_not_encrypt_the_exported"))
+	cmd.Flags().Int("ppk-version", 3, msg.T("keys_export.ppk_version_2_or_3"))
+	cmd.Flags().StringVar(&opts.passphraseFile, "passphrase-file", "", msg.T("keys_export.file_with_the_passphrase_used"))
+	cmd.Flags().BoolVar(&opts.force, "force", false, msg.T("keys_export.overwrites_the_file_if_it"))
 	return cmd
 }
 
@@ -77,12 +72,12 @@ func (a *app) runExport(ctx context.Context, cfg config.Config, asked string, fo
 	// Ask what is missing before touching the vault, so a non-interactive
 	// run without the data fails at once and names the flag.
 	if asked == "" && !prompt.Interactive() {
-		return ui.MissingError(ui.Question{Title: "nombre de la llave a exportar", Flag: "el argumento <nombre>"})
+		return ui.MissingError(ui.Question{Title: msg.T("keys_export.name_of_the_key_to"), Flag: msg.T("keys_export.the_name_argument")})
 	}
 	format := cfg.Export.Format
 	if !formatGiven && prompt.Interactive() {
-		format, err = prompt.Select(ui.Question{Title: "Formato de exportación", Flag: "-f", Default: format}, []ui.Option{
-			{Label: "openssh — OpenSSH (ssh, ssh-add, la mayoría de herramientas)", Value: "openssh"},
+		format, err = prompt.Select(ui.Question{Title: msg.T("keys_export.export_format"), Flag: "-f", Default: format}, []ui.Option{
+			{Label: msg.T("keys_export.openssh_openssh_ssh_ssh_add"), Value: "openssh"},
 			{Label: "pem — PEM (RSA→PKCS#1, ECDSA→SEC1, Ed25519→PKCS#8)", Value: "pem"},
 			{Label: "ppk — PuTTY, WinSCP, FileZilla", Value: "ppk"},
 		})
@@ -121,7 +116,7 @@ func (a *app) runExport(ctx context.Context, cfg config.Config, asked string, fo
 		for i, it := range items {
 			options[i] = ui.Option{Label: vault.DisplayName(it.Name, prefix), Value: it.ID}
 		}
-		id, err := prompt.Select(ui.Question{Title: "Llave a exportar", Flag: "el argumento <nombre>"}, options)
+		id, err := prompt.Select(ui.Question{Title: msg.T("keys_export.key_to_export"), Flag: msg.T("keys_export.the_name_argument")}, options)
 		if err != nil {
 			return err
 		}
@@ -133,7 +128,7 @@ func (a *app) runExport(ctx context.Context, cfg config.Config, asked string, fo
 	}
 	keyName := vault.DisplayName(item.Name, prefix)
 	if !validKeyName(keyName) {
-		return &ui.UserError{Msg: fmt.Sprintf("el nombre %q no sirve como nombre de archivo", keyName), Code: ui.ExitError}
+		return &ui.UserError{Msg: fmt.Sprintf(msg.T("keys_export.the_name_q_cannot_be"), keyName), Code: ui.ExitError}
 	}
 
 	outDir, err := filepath.Abs(expandHome(opts.outDir, plat.HomeDir()))
@@ -145,7 +140,7 @@ func (a *app) runExport(ctx context.Context, cfg config.Config, asked string, fo
 		return err
 	}
 	if plat.Kind() == platform.WSL && strings.HasPrefix(outDir, "/mnt/") {
-		_, _ = fmt.Fprintf(a.stderr, "AVISO: %s está en el disco de Windows; ahí los permisos 0600 no protegen el archivo como en Linux.\n", outDir)
+		_, _ = fmt.Fprintf(a.stderr, msg.T("keys_export.warning_s_is_on_the"), outDir)
 	}
 
 	full, err := v.GetSSHKey(ctx, item.ID)
@@ -169,12 +164,12 @@ func (a *app) runExport(ctx context.Context, cfg config.Config, asked string, fo
 	if err := fileutil.WriteAtomic(target, data, 0o600); err != nil {
 		return err
 	}
-	enc := "sin passphrase"
+	enc := msg.T("keys_export.without_a_passphrase")
 	if len(pass) > 0 {
-		enc = "cifrada con passphrase"
+		enc = msg.T("keys_export.encrypted_with_a_passphrase")
 	}
 	_, _ = fmt.Fprintf(a.stdout, "Exportada %s (%s, %s)\n", target, format, enc)
-	_, _ = fmt.Fprintf(a.stdout, "Recuerda borrar esta copia cuando la herramienta ya no la necesite: la llave privada no debe quedar en el disco.\n")
+	_, _ = fmt.Fprintf(a.stdout, "%s", msg.T("keys_export.remember_to_delete_this_copy"))
 	return nil
 }
 
@@ -197,25 +192,25 @@ func (a *app) exportPassphrase(prompt ui.Prompter, opts exportOptions) ([]byte, 
 	case opts.passphraseFile != "":
 		data, err := os.ReadFile(opts.passphraseFile) //nolint:gosec // the file the user pointed to
 		if err != nil {
-			return nil, &ui.UserError{Msg: fmt.Sprintf("no se puede leer %s: %v", opts.passphraseFile, err), Code: ui.ExitError}
+			return nil, &ui.UserError{Msg: fmt.Sprintf(msg.T("keys_export.cannot_read_s_v"), opts.passphraseFile, err), Code: ui.ExitError}
 		}
 		defer clear(data)
 		pass := bytes.TrimRight(data, "\r\n")
 		if len(pass) == 0 {
-			return nil, &ui.UserError{Msg: fmt.Sprintf("%s está vacío", opts.passphraseFile), Code: ui.ExitError}
+			return nil, &ui.UserError{Msg: fmt.Sprintf(msg.T("keys_export.s_is_empty"), opts.passphraseFile), Code: ui.ExitError}
 		}
 		return bytes.Clone(pass), nil
 	case !prompt.Interactive():
-		return nil, ui.MissingError(ui.Question{Title: "passphrase del archivo exportado", Flag: "--passphrase-file (o --no-passphrase para no cifrarlo)"})
+		return nil, ui.MissingError(ui.Question{Title: msg.T("keys_export.passphrase_of_the_exported_file"), Flag: msg.T("keys_export.passphrase_file_or_no_passphrase")})
 	}
-	first, err := prompt.Password(ui.Question{Title: "Passphrase para cifrar la llave exportada (vacía = sin cifrar)"})
+	first, err := prompt.Password(ui.Question{Title: msg.T("keys_export.passphrase_to_encrypt_the_exported")})
 	if err != nil {
 		return nil, err
 	}
 	if len(first) == 0 {
 		return nil, nil
 	}
-	second, err := prompt.Password(ui.Question{Title: "Repite la passphrase"})
+	second, err := prompt.Password(ui.Question{Title: msg.T("keys_export.repeat_the_passphrase")})
 	if err != nil {
 		clear(first)
 		return nil, err
@@ -223,7 +218,7 @@ func (a *app) exportPassphrase(prompt ui.Prompter, opts exportOptions) ([]byte, 
 	defer clear(second)
 	if !bytes.Equal(first, second) {
 		clear(first)
-		return nil, &ui.UserError{Msg: "las passphrases no coinciden", Code: ui.ExitError}
+		return nil, &ui.UserError{Msg: msg.T("keys_export.the_passphrases_do_not_match"), Code: ui.ExitError}
 	}
 	return first, nil
 }
@@ -239,14 +234,14 @@ func (a *app) confirmOverwrite(prompt ui.Prompter, path string, force bool) erro
 		return nil
 	}
 	ok, err := prompt.Confirm(ui.ConfirmQuestion{
-		Question:    ui.Question{Title: fmt.Sprintf("%s ya existe. ¿Sobrescribirlo?", path), Flag: "--force"},
+		Question:    ui.Question{Title: fmt.Sprintf(msg.T("keys_export.s_already_exists_overwrite_it"), path), Flag: "--force"},
 		Destructive: true,
 	})
 	if err != nil {
 		return err
 	}
 	if !ok {
-		return &ui.UserError{Msg: "exportación cancelada: el archivo ya existe", Code: ui.ExitError}
+		return &ui.UserError{Msg: msg.T("keys_export.export_cancelled_the_file_already"), Code: ui.ExitError}
 	}
 	return nil
 }
