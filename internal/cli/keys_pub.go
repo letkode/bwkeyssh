@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 	"go.letkode.cl/bwkeyssh/internal/fileutil"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/platform"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 	"go.letkode.cl/bwkeyssh/internal/vault"
@@ -21,11 +22,9 @@ import (
 func newKeysPubCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	cmd := &cobra.Command{
-		Use:   "pub [nombres...]",
-		Short: "Escribe los archivos .pub de las llaves de Bitwarden",
-		Long: "Escribe <nombre>.pub (solo la llave pública) para las llaves indicadas, o para todas con -a.\n" +
-			"Sin nombres ni -a muestra esta ayuda. Destino por defecto: keys.pub_dirs (~/.ssh y, en WSL,\n" +
-			"también la .ssh de Windows). No reescribe un .pub idéntico; si difiere, deja un respaldo .bak-<fecha>.",
+		Use:     "pub [nombres...]",
+		Short:   msg.T("keys_pub.writes_the_pub_files_of"),
+		Long:    msg.T("keys_pub.writes_name_pub_the_public"),
 		Example: "  " + name + " keys pub mi-servidor\n  " + name + " keys pub -a\n  " + name + " keys pub id_ed25519 -d ./pubs",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			all, _ := cmd.Flags().GetBool("all")
@@ -75,7 +74,7 @@ func newKeysPubCmd(a *app) *cobra.Command {
 			for _, it := range selected {
 				keyName := vault.DisplayName(it.Name, l.Config.Bitwarden.ItemPrefix)
 				if !validKeyName(keyName) || strings.TrimSpace(it.PublicKey) == "" {
-					_, _ = fmt.Fprintf(a.stderr, "AVISO: se omite %q: su nombre no sirve como archivo o no tiene llave pública\n", keyName)
+					_, _ = fmt.Fprintf(a.stderr, msg.T("keys_pub.warning_skipping_q_its_name"), keyName)
 					failed++
 					continue
 				}
@@ -87,13 +86,13 @@ func newKeysPubCmd(a *app) *cobra.Command {
 				}
 			}
 			if failed > 0 {
-				return &ui.UserError{Msg: fmt.Sprintf("%d archivo(s) .pub no se pudieron escribir", failed), Code: ui.ExitError}
+				return &ui.UserError{Msg: fmt.Sprintf(msg.T("keys_pub.d_pub_file_s_could"), failed), Code: ui.ExitError}
 			}
 			return nil
 		},
 	}
-	cmd.Flags().BoolP("all", "a", false, "todas las llaves del alcance")
-	cmd.Flags().StringSliceP("dir", "d", nil, "carpeta de destino (se puede repetir)")
+	cmd.Flags().BoolP("all", "a", false, msg.T("keys_pub.all_the_keys_in_scope"))
+	cmd.Flags().StringSliceP("dir", "d", nil, msg.T("keys_pub.destination_folder_can_be_repeated"))
 	return cmd
 }
 
@@ -119,7 +118,7 @@ func (a *app) pubDirs(ctx context.Context, plat platform.Platform, configured, f
 		if plat.Kind() == platform.WSL {
 			winHome, err := plat.WindowsHome(ctx)
 			if err != nil {
-				_, _ = fmt.Fprintf(a.stderr, "AVISO: no se pudo detectar la carpeta de Windows; solo se escribe en %s (%v)\n", plat.SSHDir(), err)
+				_, _ = fmt.Fprintf(a.stderr, msg.T("keys_pub.warning_could_not_detect_the"), plat.SSHDir(), err)
 				continue
 			}
 			add(filepath.Join(winHome, ".ssh"))

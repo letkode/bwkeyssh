@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/sshconfig"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 )
@@ -35,10 +36,9 @@ func keyOf(identityFile string) string {
 func newHostListCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	cmd := &cobra.Command{
-		Use:   "list",
-		Short: "Lista los hosts de la configuración SSH administrada",
-		Long: "Lista los bloques Host de " + sshconfig.IncludeTarget() + ": alias, servidor, usuario, puerto y la llave\n" +
-			"(o «agente» si el host no tiene IdentityFile). En WSL muestra también los de Windows.",
+		Use:     "list",
+		Short:   msg.T("host_list.lists_the_hosts_of_the"),
+		Long:    fmt.Sprintf(msg.T("host_list.lists_the_host_blocks_of"), sshconfig.IncludeTarget()),
 		Example: "  " + name + " host list\n  " + name + " host list --target windows --json",
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -87,7 +87,7 @@ func newHostListCmd(a *app) *cobra.Command {
 				return writeJSON(a.stdout, rows)
 			}
 			if len(rows) == 0 {
-				_, err = fmt.Fprintf(a.stdout, "No hay hosts administrados. Agrega uno con: %s host add\n", buildinfo.Name)
+				_, err = fmt.Fprintf(a.stdout, msg.T("host_list.there_are_no_managed_hosts"), buildinfo.Name)
 				return err
 			}
 			tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
@@ -111,17 +111,16 @@ func newHostListCmd(a *app) *cobra.Command {
 			return tw.Flush()
 		},
 	}
-	cmd.Flags().String("target", "", "en WSL: windows, local o both (por defecto both)")
+	cmd.Flags().String("target", "", msg.T("host_list.on_wsl_windows_local_or"))
 	return cmd
 }
 
 func newHostRmCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	cmd := &cobra.Command{
-		Use:   "rm <alias>",
-		Short: "Quita un host de la configuración SSH administrada",
-		Long: "Borra el bloque Host de <alias> y los comentarios pegados encima de él; el resto del archivo queda como estaba\n" +
-			"y se deja un respaldo .bak-<fecha>. No toca la llave: sigue en Bitwarden y su .pub en ~/.ssh.",
+		Use:     "rm <alias>",
+		Short:   msg.T("host_list.removes_a_host_from_the"),
+		Long:    msg.T("host_list.deletes_the_host_block_of"),
 		Example: "  " + name + " host rm mi-servidor",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -163,17 +162,17 @@ func newHostRmCmd(a *app) *cobra.Command {
 			}
 			if removed == 0 {
 				return &ui.UserError{
-					Msg:  fmt.Sprintf("no hay un host llamado %q en la configuración administrada", alias),
-					Hint: "mira los que hay con: " + buildinfo.Name + " host list",
+					Msg:  fmt.Sprintf(msg.T("host_list.there_is_no_host_called"), alias),
+					Hint: fmt.Sprintf(msg.T("host_list.see_the_existing_ones_with"), buildinfo.Name),
 					Code: ui.ExitError,
 				}
 			}
 			if key != "" {
-				_, _ = fmt.Fprintf(a.stdout, "La llave %s no se tocó: sigue en Bitwarden y su .pub en ~/.ssh.\n", key)
+				_, _ = fmt.Fprintf(a.stdout, msg.T("host_list.the_key_s_was_not"), key)
 			}
 			return nil
 		},
 	}
-	cmd.Flags().String("target", "", "en WSL: windows, local o both (por defecto both)")
+	cmd.Flags().String("target", "", msg.T("host_list.on_wsl_windows_local_or"))
 	return cmd
 }

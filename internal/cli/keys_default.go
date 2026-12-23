@@ -7,16 +7,16 @@ import (
 	"github.com/spf13/cobra"
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 )
 
 func newKeysDefaultCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	return &cobra.Command{
-		Use:   "default [nombre]",
-		Short: "Muestra o cambia la llave por defecto (keys.default_key)",
-		Long: "Sin nombre muestra la llave por defecto y de dónde sale. Con un nombre la guarda en el archivo de\n" +
-			"configuración, cambiando solo esa línea (se conservan comentarios y el resto; queda un respaldo .bak-<fecha>).",
+		Use:     "default [nombre]",
+		Short:   msg.T("keys_default.shows_or_changes_the_default"),
+		Long:    msg.T("keys_default.without_a_name_it_shows"),
 		Example: "  " + name + " keys default\n  " + name + " keys default id_ed25519",
 		Args:    cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -30,7 +30,7 @@ func newKeysDefaultCmd(a *app) *cobra.Command {
 			}
 			newName := strings.TrimSuffix(strings.TrimSpace(args[0]), ".pub")
 			if !validKeyName(newName) {
-				return ui.UsageError("indica solo el nombre de la llave, sin ruta", "nombre de llave no válido: %q", args[0])
+				return ui.UsageError(msg.T("keys_default.give_only_the_name_of"), msg.T("keys_default.invalid_key_name_q"), args[0])
 			}
 			setting := "keys.default_key"
 			if profile := otherProfile(l.Config); profile != "" {
@@ -38,12 +38,12 @@ func newKeysDefaultCmd(a *app) *cobra.Command {
 			}
 			changed, err := config.SetKey(l.Path, setting, newName, a.now())
 			if err != nil {
-				return &ui.UserError{Msg: fmt.Sprintf("no se pudo guardar la configuración: %v", err), Code: ui.ExitError, Err: err}
+				return &ui.UserError{Msg: fmt.Sprintf(msg.T("keys_default.could_not_save_the_configuration"), err), Code: ui.ExitError, Err: err}
 			}
 			if changed {
-				_, _ = fmt.Fprintf(a.stdout, "Llave por defecto: %s (guardada en %s)\n", newName, l.Path)
+				_, _ = fmt.Fprintf(a.stdout, msg.T("keys_default.default_key_s_saved_in"), newName, l.Path)
 			} else {
-				_, _ = fmt.Fprintf(a.stdout, "Llave por defecto: %s (ya estaba así en %s)\n", newName, l.Path)
+				_, _ = fmt.Fprintf(a.stdout, msg.T("keys_default.default_key_s_it_was"), newName, l.Path)
 			}
 			// The file now holds the value; warn if something with more precedence hides it.
 			after, err := a.loadConfig(nil)
@@ -52,8 +52,8 @@ func newKeysDefaultCmd(a *app) *cobra.Command {
 			}
 			if got := after.Config.Keys.DefaultKey; got != newName {
 				return &ui.UserError{
-					Msg:  fmt.Sprintf("se guardó %q, pero el valor efectivo sigue siendo %q (%s)", newName, got, originText(after.Origins["keys.default_key"])),
-					Hint: "quita esa variable de entorno o edita el archivo a mano",
+					Msg:  fmt.Sprintf(msg.T("keys_default.saved_q_but_the_effective"), newName, got, originText(after.Origins["keys.default_key"])),
+					Hint: msg.T("keys_default.remove_that_environment_variable_or"),
 					Code: ui.ExitError,
 				}
 			}

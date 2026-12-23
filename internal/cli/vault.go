@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/platform"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 	"go.letkode.cl/bwkeyssh/internal/vault"
@@ -58,7 +59,7 @@ func (a *app) newBW(cfg config.Config, plat platform.Platform, prompt ui.Prompte
 	}
 	if prompt.Interactive() {
 		bw.Password = func() ([]byte, error) {
-			secret, err := prompt.Password(ui.Question{Title: "Contraseña maestra de Bitwarden"})
+			secret, err := prompt.Password(ui.Question{Title: msg.T("vault.bitwarden_master_password")})
 			if err != nil {
 				return nil, fmt.Errorf("master password: %w", err)
 			}
@@ -89,7 +90,7 @@ func (a *app) openVault(ctx context.Context, cfg config.Config, mode syncMode) (
 	for attempt := 1; ; attempt++ {
 		err = v.Unlock(ctx)
 		if errors.Is(err, vault.ErrInvalidPassword) && prompt.Interactive() && attempt < maxPasswordAttempts {
-			_, _ = fmt.Fprintln(a.stderr, "Contraseña incorrecta, inténtalo de nuevo.")
+			_, _ = fmt.Fprintln(a.stderr, msg.T("vault.wrong_password_try_again"))
 			continue
 		}
 		break
@@ -101,11 +102,11 @@ func (a *app) openVault(ctx context.Context, cfg config.Config, mode syncMode) (
 		return v, nil
 	}
 	if a.opts.Verbose {
-		_, _ = fmt.Fprintln(a.stderr, "Sincronizando con Bitwarden…")
+		_, _ = fmt.Fprintln(a.stderr, msg.T("vault.syncing_with_bitwarden"))
 	}
 	if err := v.Sync(ctx); err != nil {
 		if mode == syncBestEffort && errors.Is(err, vault.ErrSyncFailed) {
-			_, _ = fmt.Fprintln(a.stderr, "AVISO: no se pudo sincronizar con Bitwarden; se usan los datos locales, que pueden estar desactualizados.")
+			_, _ = fmt.Fprintln(a.stderr, msg.T("vault.warning_could_not_sync_with"))
 			return v, nil
 		}
 		return nil, vaultUserError(err)
@@ -118,31 +119,31 @@ func vaultUserError(err error) error {
 	switch {
 	case errors.Is(err, vault.ErrNotInstalled):
 		return &ui.UserError{
-			Msg:  "no se encontró el CLI de Bitwarden (bw)",
-			Hint: "instálalo desde https://bitwarden.com/help/cli/ y comprueba que esté en el PATH",
+			Msg:  msg.T("vault.the_bitwarden_cli_bw_was"),
+			Hint: msg.T("vault.install_it_from_https_bitwarden"),
 			Code: ui.ExitError, Err: err,
 		}
 	case errors.Is(err, vault.ErrNotLoggedIn):
 		return &ui.UserError{
-			Msg:  "Bitwarden no tiene una cuenta iniciada",
-			Hint: "ejecuta bw login (y bw config server si usas un servidor propio)",
+			Msg:  msg.T("vault.bitwarden_has_no_account_logged"),
+			Hint: msg.T("vault.run_bw_login_and_bw"),
 			Code: ui.ExitVaultLocked, Err: err,
 		}
 	case errors.Is(err, vault.ErrInvalidPassword):
 		return &ui.UserError{
-			Msg:  "la contraseña maestra de Bitwarden no es correcta",
+			Msg:  msg.T("vault.the_bitwarden_master_password_is"),
 			Code: ui.ExitVaultLocked, Err: err,
 		}
 	case errors.Is(err, vault.ErrLocked):
 		return &ui.UserError{
-			Msg:  "Bitwarden está bloqueado y no se puede pedir la contraseña",
-			Hint: "ejecuta el comando en una terminal (sin --no-input) o exporta BW_SESSION con bw unlock",
+			Msg:  msg.T("vault.bitwarden_is_locked_and_the"),
+			Hint: msg.T("vault.run_the_command_in_a"),
 			Code: ui.ExitVaultLocked, Err: err,
 		}
 	case errors.Is(err, vault.ErrSyncFailed):
 		return &ui.UserError{
-			Msg:  "no se pudo sincronizar con Bitwarden; no se modificó nada",
-			Hint: "revisa la conexión y vuelve a intentarlo",
+			Msg:  msg.T("vault.could_not_sync_with_bitwarden"),
+			Hint: msg.T("vault.check_the_connection_and_try"),
 			Code: ui.ExitError, Err: err,
 		}
 	}
@@ -169,7 +170,7 @@ func scopeFor(ctx context.Context, v vault.Vault, cfg config.Config) (vault.Scop
 
 func vaultNotFound(err error, what string) error {
 	if errors.Is(err, vault.ErrNotFound) {
-		return &ui.UserError{Msg: fmt.Sprintf("no se encontró la %s indicada en Bitwarden: %v", what, err), Code: ui.ExitError, Err: err}
+		return &ui.UserError{Msg: fmt.Sprintf(msg.T("vault.the_s_given_was_not"), what, err), Code: ui.ExitError, Err: err}
 	}
 	return vaultUserError(err)
 }
