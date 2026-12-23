@@ -24,7 +24,15 @@ func runEnv(t *testing.T, p platform.Platform, env map[string]string, args ...st
 	t.Helper()
 	var out, errOut bytes.Buffer
 	a := newApp(strings.NewReader(""), &out, &errOut)
-	a.getenv = func(k string) string { return env[k] }
+	a.getenv = func(k string) string {
+		if v, ok := env[k]; ok {
+			return v
+		}
+		if k == "BWKEYSSH_LANG" {
+			return "es" // these tests assert the Spanish texts
+		}
+		return ""
+	}
 	a.platform = func() (platform.Platform, error) { return p, nil }
 	code := a.run(args)
 	return code, out.String(), errOut.String()

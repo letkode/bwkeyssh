@@ -31,6 +31,7 @@ var samples = map[string]sample{
 	"session.cache":          {`false`, false, "true", "false", true, false},
 	"ssh.pubkey_unbound":     {`false`, false, "true", "false", true, false},
 	"agent.socket":           {`"/s/a"`, "/s/a", "/s/b", "/s/c", "/s/b", "/s/c"},
+	"ui.language":            {`"es"`, "es", "en", "es", "en", "es"},
 }
 
 func writeFile(t *testing.T, content string) string {
@@ -209,5 +210,17 @@ func TestResolvePath(t *testing.T) {
 				t.Fatalf("ResolvePath = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestUILanguageRefusesWhatIsNotALanguage(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName)
+	if err := os.WriteFile(path, []byte("[ui]\nlanguage = \"fr\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Load(Options{Path: path, Getenv: func(string) string { return "" }})
+	var ie *InvalidValueError
+	if !errors.As(err, &ie) || ie.Key != "ui.language" {
+		t.Fatalf("err = %v, want an invalid value for ui.language", err)
 	}
 }

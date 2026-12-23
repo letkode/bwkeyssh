@@ -21,6 +21,7 @@ import (
 	"go.letkode.cl/bwkeyssh/internal/sshconfig"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 	"go.letkode.cl/bwkeyssh/internal/update"
+	"go.letkode.cl/cli-kit/i18n"
 	kit "go.letkode.cl/cli-kit/update"
 )
 
@@ -130,7 +131,35 @@ func (s *setupRun) consent(question string) bool {
 	return err == nil && answer
 }
 
+// chooseLanguage asks for the language the first time, if there is a terminal and nothing already says it.
+func (s *setupRun) chooseLanguage() {
+	if s.getenv(buildinfo.EnvPrefix()+"LANG") != "" || s.cfg.UI.Language != "" {
+		return
+	}
+	prompt := s.askPrompter()
+	if !prompt.Interactive() {
+		return
+	}
+	choice, err := prompt.Select(ui.Question{Title: "Language / Idioma", Flag: "config set ui.language"},
+		[]ui.Option{{Label: "English", Value: "en"}, {Label: "Español", Value: "es"}})
+	if err != nil {
+		return
+	}
+	lang, ok := i18n.Parse(choice)
+	path, err := s.configPath()
+	if !ok || err != nil {
+		return
+	}
+	if _, err := config.SetKey(path, "ui.language", string(lang), s.now()); err != nil {
+		s.warn(msg.T("config.could_not_save_the_configuration"), err)
+		return
+	}
+	msg.Init(lang)
+	s.ok(msg.T("setup.language_saved"), lang, path)
+}
+
 func (s *setupRun) run() {
+	s.chooseLanguage()
 	s.bw = "bw"
 	if self, err := s.executablePath(); err == nil && s.plat.Kind() != platform.Windows {
 		s.localBin = filepath.Dir(self) == filepath.Join(s.plat.HomeDir(), ".local", "bin")
