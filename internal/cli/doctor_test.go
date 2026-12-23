@@ -13,6 +13,7 @@ import (
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 	"go.letkode.cl/bwkeyssh/internal/platform"
 	"go.letkode.cl/bwkeyssh/internal/ui"
+	"go.letkode.cl/cli-kit/doctor"
 )
 
 // healthyWorld is a WSL machine after a successful setup.
@@ -34,16 +35,16 @@ func healthyWorld(t *testing.T) (*world, *fakeSystem) {
 	return w, f
 }
 
-func doctorFindings(t *testing.T, w *world) (int, map[string]finding) {
+func doctorFindings(t *testing.T, w *world) (int, map[string]doctor.Finding) {
 	t.Helper()
 	code := w.run("--json", "doctor")
-	var list []finding
+	var list []doctor.Finding
 	if err := json.Unmarshal(w.out.Bytes(), &list); err != nil {
 		t.Fatalf("invalid JSON: %v\n%s", err, w.out.String())
 	}
-	bad := map[string]finding{}
+	bad := map[string]doctor.Finding{}
 	for _, f := range list {
-		if f.Status != findingOK {
+		if f.Status != doctor.StatusOK {
 			bad[f.Check] = f
 		}
 	}
@@ -157,7 +158,7 @@ func TestDoctorWarnsAboutPrivateKeysOnDisk(t *testing.T) {
 	writeFile(t, filepath.Join(winSSH, "server.crt"), string(fixture(t, "cert.pem")))
 
 	code := w.run("--json", "doctor")
-	var list []finding
+	var list []doctor.Finding
 	if err := json.Unmarshal(w.out.Bytes(), &list); err != nil {
 		t.Fatalf("invalid JSON: %v\n%s", err, w.out.String())
 	}
@@ -199,5 +200,38 @@ func TestDoctorReportsAPowerShellPolicyThatBlocksTheProfile(t *testing.T) {
 	f.policy = "RemoteSigned"
 	if _, bad = doctorFindings(t, w); bad["execution-policy"].Check != "" {
 		t.Fatalf("a policy that allows the profile was reported: %+v", bad)
+	}
+}
+
+// The text and the JSON of doctor are a public output: they must not change when its internals do.
+func TestDoctorOutputIsStable(t *testing.T) {
+	for _, mode := range []struct {
+		name string
+		args []string
+	}{{"text", []string{"doctor"}}, {"json", []string{"--json", "doctor"}}} {
+		t.Run(mode.name, func(t *testing.T) {
+			w, f := healthyWorld(t)
+			f.agentService = "START_TYPE : 2 AUTO_START"
+			f.bwVersion = "2024.12.0"
+			f.bwStatus = "unauthenticated"
+			w.run(mode.args...)
+			got := w.out.String()
+			for from, to := range map[string]string{w.plat.WinHome: "<win>", w.home: "<home>", buildinfo.Name: "<name>"} {
+				got = strings.ReplaceAll(got, from, to)
+			}
+			path := filepath.Join("testdata", "doctor_"+mode.name+".golden")
+			if os.Getenv("WRITE_GOLDEN") != "" {
+				if err := os.MkdirAll("testdata", 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want, err := os.ReadFile(path)
+			if err != nil || got != string(want) {
+				t.Errorf("the output of doctor changed (%v):\n%s", err, got)
+			}
+		})
 	}
 }

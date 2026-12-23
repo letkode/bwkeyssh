@@ -1,0 +1,17 @@
+AVISO  bw 2024.12.0 es anterior a la 2025.1.2
+       Causa:   versión no admitida
+       Arreglo: actualiza bw
+AVISO  bw no tiene sesión iniciada
+       Causa:   nunca se ejecutó bw login
+       Arreglo: bw login
+ERROR  el servicio ssh-agent de Windows está activo
+       Causa:   toma el pipe del agente y las llaves de Bitwarden no aparecen
+       Arreglo: en PowerShell como administrador: Stop-Service ssh-agent; Set-Service ssh-agent -StartupType Disabled
+OK     ejecutable de Windows al día
+OK     el puente está activo (<name>-agent-bridge.service)
+OK     el agente ofrece 2 llave(s)
+OK     el perfil ~/.bashrc tiene el bloque (SSH_AUTH_SOCK, NODE_OPTIONS y sshb)
+OK     <home>/.ssh/config incluye los hosts administrados
+OK     está el .pub de la llave por defecto en <home>/.ssh
+OK     <win>/.ssh/config incluye los hosts administrados
+OK     está el .pub de la llave por defecto en <win>/.ssh

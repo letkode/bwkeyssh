@@ -16,7 +16,7 @@ func TestSignatureFormatOfInstalledCopies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sums := []byte("abc123  bwkeyssh_linux_amd64\n")
+	sums := []byte("abc123  asset_linux_amd64\n")
 	for _, version := range []string{"0.5.0", "v0.5.0"} {
 		message := append([]byte("release 0.5.0\n"), sums...)
 
