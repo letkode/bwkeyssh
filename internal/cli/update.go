@@ -162,7 +162,7 @@ func (a *app) runUpdate(ctx context.Context, check, force bool) error {
 		}
 	}
 	for _, f := range files {
-		if err := kit.Replace(f.dest, f.staged); err != nil {
+		if err := update.Replace(f.dest, f.staged); err != nil {
 			return updateError(err)
 		}
 		_, _ = fmt.Fprintf(a.stdout, "ACTUALIZADO  %s\n", f.dest)

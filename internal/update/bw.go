@@ -15,8 +15,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
-	kit "go.letkode.cl/cli-kit/update"
 )
 
 // BitwardenRepo is where Bitwarden publishes its command line client.
@@ -173,7 +171,7 @@ func unzipOne(archive []byte, name, dest string) error {
 		if err != nil || n > maxExtracted {
 			return fmt.Errorf("extract %s: %w", name, errors.Join(err, errors.New("bad or oversized file")))
 		}
-		return kit.Replace(dest, staged)
+		return Replace(dest, staged)
 	}
 	return fmt.Errorf("the archive has no %s", name)
 }
