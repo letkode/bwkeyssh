@@ -14,18 +14,17 @@ import (
 	"github.com/spf13/cobra"
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 	"go.letkode.cl/bwkeyssh/internal/vault"
 )
 
 // Titles of the questions of "profile add".
-const (
-	titleProfileName  = "Nombre del perfil (p. ej. empresa-a)"
-	titleServer       = "Servidor de Bitwarden"
-	titleServerURL    = "Dirección del servidor (https://…)"
-	titleOrganization = "Organización"
-	titleCollection   = "Colección"
-)
+func titleProfileName() string  { return msg.T("profile.profile_name_e_g_company") }
+func titleServer() string       { return msg.T("profile.bitwarden_server") }
+func titleServerURL() string    { return msg.T("profile.server_address_https") }
+func titleOrganization() string { return msg.T("profile.organization") }
+func titleCollection() string   { return msg.T("profile.collection") }
 
 // serverOther is the choice of typing the address of a server.
 const serverOther = "other"
@@ -56,11 +55,9 @@ func (a *app) accountFor(cfg config.Config) (account, error) {
 func newProfileCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	cmd := &cobra.Command{
-		Use:   "profile",
-		Short: "Administra los perfiles: una cuenta de Bitwarden cada uno",
-		Long: "Cada perfil es una cuenta de Bitwarden con su servidor, organización, colección, llave por defecto y hosts.\n" +
-			"La cuenta que ya usabas es el perfil " + config.DefaultProfile + ". El agente SSH de la app de Bitwarden ofrece\n" +
-			"solo las llaves de la cuenta activa: para conectar con un perfil, activa su cuenta en la app.",
+		Use:     "profile",
+		Short:   msg.T("profile.manages_profiles_one_bitwarden_account"),
+		Long:    fmt.Sprintf(msg.T("profile.each_profile_is_a_bitwarden"), config.DefaultProfile),
 		Example: "  " + name + " profile add empresa-a\n  " + name + " profile list\n  " + name + " --profile empresa-a keys list",
 		Args:    noArgs,
 		RunE:    func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
@@ -94,7 +91,7 @@ func (a *app) profileConfig(name string) (*config.Loaded, error) {
 	switch {
 	case errors.As(err, &unknown):
 		return nil, &ui.UserError{
-			Msg:  fmt.Sprintf("no hay un perfil llamado %q", name),
+			Msg:  fmt.Sprintf(msg.T("profile.there_is_no_profile_called"), name),
 			Hint: "perfiles: " + strings.Join(unknown.Known, ", "),
 			Code: ui.ExitError, Err: err,
 		}
@@ -123,29 +120,27 @@ func newProfileAddCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	var opts profileAddOptions
 	cmd := &cobra.Command{
-		Use:   "add [nombre]",
-		Short: "Crea un perfil e inicia sesión en su cuenta",
-		Long: "Crea el perfil y, en una terminal, inicia sesión con bw y deja elegir de una lista la organización y la\n" +
-			"colección (ambas opcionales). Sin terminal usa las opciones que le des.",
-		Example: "  " + name + " profile add empresa-a\n" +
-			"  " + name + " profile add empresa-b --server https://vault.empresa-b.example --org \"Empresa B\" --collection Servidores --no-login",
-		Args: cobra.MaximumNArgs(1),
+		Use:     msg.T("profile.add_name"),
+		Short:   msg.T("profile.creates_a_profile_and_logs"),
+		Long:    msg.T("profile.creates_the_profile_and_in"),
+		Example: fmt.Sprintf(msg.T("profile.s_profile_add_company_a"), name, name),
+		Args:    cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return a.runProfileAdd(cmd, args, opts)
 		},
 	}
-	cmd.Flags().StringVar(&opts.server, "server", "", "servidor de Bitwarden (vacío = bitwarden.com)")
-	cmd.Flags().StringVar(&opts.org, "org", "", "organización de sus llaves (nombre o ID)")
-	cmd.Flags().StringVar(&opts.collection, "collection", "", "colección para las llaves nuevas (nombre o ID)")
-	cmd.Flags().StringVar(&opts.scope, "scope", "", "personal, org o all (por defecto: all si hay organización)")
-	cmd.Flags().StringVar(&opts.defaultKey, "default-key", "", "llave por defecto del perfil")
-	cmd.Flags().BoolVar(&opts.noLogin, "no-login", false, "no inicia sesión ahora")
+	cmd.Flags().StringVar(&opts.server, "server", "", msg.T("profile.bitwarden_server_empty_bitwarden_com"))
+	cmd.Flags().StringVar(&opts.org, "org", "", msg.T("profile.organization_of_its_keys_name"))
+	cmd.Flags().StringVar(&opts.collection, "collection", "", msg.T("profile.collection_for_the_new_keys"))
+	cmd.Flags().StringVar(&opts.scope, "scope", "", msg.T("profile.personal_org_or_all_default"))
+	cmd.Flags().StringVar(&opts.defaultKey, "default-key", "", msg.T("profile.default_key_of_the_profile"))
+	cmd.Flags().BoolVar(&opts.noLogin, "no-login", false, msg.T("profile.does_not_log_in_now"))
 	return cmd
 }
 
 func validNewProfile(name string) error {
 	if !config.ValidProfileName(name) {
-		return fmt.Errorf("el nombre %q no sirve: minúsculas, números y guiones, y distinto de %s", name, config.DefaultProfile)
+		return fmt.Errorf(msg.T("profile.the_name_q_is_not"), name, config.DefaultProfile)
 	}
 	return nil
 }
@@ -161,20 +156,20 @@ func (a *app) runProfileAdd(cmd *cobra.Command, args []string, opts profileAddOp
 	var name string
 	if len(args) > 0 {
 		name = strings.TrimSpace(args[0])
-	} else if name, err = prompt.Text(ui.Question{Title: titleProfileName, Flag: "el argumento [nombre]", Validate: validNewProfile}); err != nil {
+	} else if name, err = prompt.Text(ui.Question{Title: titleProfileName(), Flag: msg.T("profile.the_name_argument"), Validate: validNewProfile}); err != nil {
 		return err
 	}
 	if err := validNewProfile(name); err != nil {
-		return ui.UsageError("por ejemplo: empresa-a", "%v", err)
+		return ui.UsageError(msg.T("profile.for_example_company_a"), "%v", err)
 	}
 	if slices.Contains(l.Config.ProfileNames(), name) {
-		return &ui.UserError{Msg: fmt.Sprintf("el perfil %q ya existe", name), Hint: "mira los que hay con: " + buildinfo.Name + " profile list", Code: ui.ExitError}
+		return &ui.UserError{Msg: fmt.Sprintf(msg.T("profile.the_profile_q_already_exists"), name), Hint: fmt.Sprintf(msg.T("profile.see_the_existing_ones_with"), buildinfo.Name), Code: ui.ExitError}
 	}
 	if opts.scope != "" && !slices.Contains([]string{vault.ScopePersonal, vault.ScopeOrg, vault.ScopeAll}, opts.scope) {
-		return ui.UsageError("usa personal, org o all", "--scope no válido: %q", opts.scope)
+		return ui.UsageError(msg.T("profile.use_personal_org_or_all"), msg.T("profile.invalid_scope_q"), opts.scope)
 	}
 	if opts.defaultKey != "" && !validKeyName(opts.defaultKey) {
-		return ui.UsageError("indica solo el nombre de la llave, sin ruta", "nombre de llave no válido: %q", opts.defaultKey)
+		return ui.UsageError(msg.T("profile.give_only_the_name_of"), msg.T("profile.invalid_key_name_q"), opts.defaultKey)
 	}
 
 	server := opts.server
@@ -186,7 +181,7 @@ func (a *app) runProfileAdd(cmd *cobra.Command, args []string, opts profileAddOp
 
 	set := func(key, value string) error {
 		if _, err := config.SetKey(l.Path, "profiles."+name+"."+key, value, a.now()); err != nil {
-			return &ui.UserError{Msg: fmt.Sprintf("no se pudo guardar la configuración: %v", err), Code: ui.ExitError, Err: err}
+			return &ui.UserError{Msg: fmt.Sprintf(msg.T("profile.could_not_save_the_configuration"), err), Code: ui.ExitError, Err: err}
 		}
 		return nil
 	}
@@ -198,7 +193,7 @@ func (a *app) runProfileAdd(cmd *cobra.Command, args []string, opts profileAddOp
 			return err
 		}
 	}
-	_, _ = fmt.Fprintf(a.stdout, "PERFIL       %s creado en %s\n", name, l.Path)
+	_, _ = fmt.Fprintf(a.stdout, msg.T("profile.profile_s_created_in_s"), name, l.Path)
 
 	org, collection := opts.org, opts.collection
 	loggedIn := false
@@ -227,24 +222,24 @@ func (a *app) runProfileAdd(cmd *cobra.Command, args []string, opts profileAddOp
 		}
 	}
 	if !loggedIn {
-		_, _ = fmt.Fprintf(a.stdout, "Falta iniciar sesión: %s profile login %s\n", buildinfo.Name, name)
+		_, _ = fmt.Fprintf(a.stdout, msg.T("profile.login_is_still_needed_s"), buildinfo.Name, name)
 	}
-	_, _ = fmt.Fprintf(a.stdout, "Úsalo con: %s --profile %s keys list\n", buildinfo.Name, name)
+	_, _ = fmt.Fprintf(a.stdout, msg.T("profile.use_it_with_s_profile"), buildinfo.Name, name)
 	return nil
 }
 
 func askServer(prompt ui.Prompter) (string, error) {
-	choice, err := prompt.Select(ui.Question{Title: titleServer, Flag: "--server"}, []ui.Option{
+	choice, err := prompt.Select(ui.Question{Title: titleServer(), Flag: "--server"}, []ui.Option{
 		{Label: "bitwarden.com", Value: ""},
 		{Label: "bitwarden.eu (Europa)", Value: "https://vault.bitwarden.eu"},
-		{Label: "Otro (servidor propio de la empresa)", Value: serverOther},
+		{Label: msg.T("profile.other_your_company_s_own"), Value: serverOther},
 	})
 	if err != nil || choice != serverOther {
 		return choice, err
 	}
-	return prompt.Text(ui.Question{Title: titleServerURL, Flag: "--server", Validate: func(s string) error {
+	return prompt.Text(ui.Question{Title: titleServerURL(), Flag: "--server", Validate: func(s string) error {
 		if !strings.HasPrefix(s, "https://") {
-			return errors.New("debe empezar por https://")
+			return errors.New(msg.T("profile.must_start_with_https"))
 		}
 		return nil
 	}})
@@ -268,7 +263,7 @@ func (a *app) askOrganization(ctx context.Context, name string, prompt ui.Prompt
 	if len(orgs) == 0 {
 		return "", "", nil
 	}
-	org, err := pickRef(prompt, ui.Question{Title: titleOrganization, Flag: "--org"}, "Ninguna (bóveda personal)", orgs)
+	org, err := pickRef(prompt, ui.Question{Title: titleOrganization(), Flag: "--org"}, msg.T("profile.none_personal_vault"), orgs)
 	if err != nil || org.ID == "" {
 		return "", "", err
 	}
@@ -282,7 +277,7 @@ func (a *app) askOrganization(ctx context.Context, name string, prompt ui.Prompt
 	if len(colls) == 0 {
 		return org.Name, "", nil
 	}
-	coll, err := pickRef(prompt, ui.Question{Title: titleCollection, Flag: "--collection"}, "Ninguna por ahora", colls)
+	coll, err := pickRef(prompt, ui.Question{Title: titleCollection(), Flag: "--collection"}, msg.T("profile.none_for_now"), colls)
 	return org.Name, coll.Name, err
 }
 
@@ -331,7 +326,7 @@ func (a *app) loginProfile(ctx context.Context, name string) error {
 		return vaultUserError(err)
 	}
 	if state != "unauthenticated" {
-		_, _ = fmt.Fprintf(a.stdout, "SESIÓN       el perfil %s ya tiene la sesión iniciada\n", name)
+		_, _ = fmt.Fprintf(a.stdout, msg.T("profile.session_the_profile_s_is"), name)
 		return nil
 	}
 	if server := l.Config.Bitwarden.Server; server != "" {
@@ -339,26 +334,26 @@ func (a *app) loginProfile(ctx context.Context, name string) error {
 			return vaultUserError(err)
 		}
 	}
-	_, _ = fmt.Fprintf(a.stderr, "Inicia sesión en la cuenta del perfil %s:\n", name)
+	_, _ = fmt.Fprintf(a.stderr, msg.T("profile.log_in_to_the_account"), name)
 	if err := acct.Login(ctx, a.stdin, a.stderr); err != nil {
 		if errors.Is(err, vault.ErrNotInstalled) {
 			return vaultUserError(err)
 		}
-		return &ui.UserError{Msg: "no se pudo iniciar sesión en Bitwarden", Hint: fmt.Sprintf("repítelo con: %s profile login %s", buildinfo.Name, name), Code: ui.ExitVaultLocked, Err: err}
+		return &ui.UserError{Msg: msg.T("profile.could_not_log_in_to"), Hint: fmt.Sprintf(msg.T("profile.repeat_it_with_s_profile"), buildinfo.Name, name), Code: ui.ExitVaultLocked, Err: err}
 	}
-	_, _ = fmt.Fprintf(a.stdout, "SESIÓN       iniciada en el perfil %s\n", name)
+	_, _ = fmt.Fprintf(a.stdout, msg.T("profile.session_logged_in_on_the"), name)
 	return nil
 }
 
 func newProfileLoginCmd(a *app) *cobra.Command {
 	return &cobra.Command{
-		Use:     "login <nombre>",
-		Short:   "Inicia sesión con bw en la cuenta de un perfil",
+		Use:     msg.T("profile.login_name"),
+		Short:   msg.T("profile.logs_in_with_bw_to"),
 		Example: "  " + buildinfo.Name + " profile login empresa-a",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !a.askPrompter().Interactive() {
-				return ui.UsageError("ejecuta el comando en una terminal", "iniciar sesión necesita una terminal: bw pide la contraseña")
+				return ui.UsageError(msg.T("profile.run_the_command_in_a"), "%s", msg.T("profile.logging_in_needs_a_terminal"))
 			}
 			return a.loginProfile(cmd.Context(), args[0])
 		},
@@ -404,7 +399,7 @@ func orDash(s, dash string) string {
 func newProfileListCmd(a *app) *cobra.Command {
 	return &cobra.Command{
 		Use:     "list",
-		Short:   "Lista los perfiles; * marca el que se usa por defecto",
+		Short:   msg.T("profile.lists_the_profiles_marks_the"),
 		Example: "  " + buildinfo.Name + " profile list\n  " + buildinfo.Name + " profile list --json",
 		Args:    noArgs,
 		RunE: func(*cobra.Command, []string) error {
@@ -425,7 +420,7 @@ func newProfileListCmd(a *app) *cobra.Command {
 				return writeJSON(a.stdout, rows)
 			}
 			tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
-			_, _ = fmt.Fprintln(tw, "PERFIL\tSERVIDOR\tORGANIZACIÓN\tCOLECCIÓN\tLLAVE POR DEFECTO")
+			_, _ = fmt.Fprintln(tw, msg.T("profile.profile_server_organization_collection_default"))
 			for _, r := range rows {
 				name := r.Name
 				if r.Default {
@@ -440,8 +435,8 @@ func newProfileListCmd(a *app) *cobra.Command {
 
 func newProfileShowCmd(a *app) *cobra.Command {
 	return &cobra.Command{
-		Use:     "show <nombre>",
-		Short:   "Muestra un perfil, dónde guarda sus datos y si tiene la sesión iniciada",
+		Use:     msg.T("profile.show_name"),
+		Short:   msg.T("profile.shows_a_profile_where_it"),
 		Example: "  " + buildinfo.Name + " profile show empresa-a",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -457,7 +452,7 @@ func newProfileShowCmd(a *app) *cobra.Command {
 			if err != nil {
 				state = "desconocido (" + err.Error() + ")"
 			}
-			data := "la carpeta por defecto de bw"
+			data := msg.T("profile.the_default_folder_of_bw")
 			if profile := otherProfile(l.Config); profile != "" {
 				plat, err := a.platform()
 				if err != nil {
@@ -468,10 +463,10 @@ func newProfileShowCmd(a *app) *cobra.Command {
 			b := l.Config.Bitwarden
 			tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
 			for _, kv := range [][2]string{
-				{"Perfil", args[0]}, {"Servidor", orDash(b.Server, "bitwarden.com")}, {"Alcance", b.Scope},
-				{"Organización", orDash(b.Organization, "-")}, {"Colección", orDash(b.Collection, "-")},
-				{"Prefijo", fmt.Sprintf("%q", b.ItemPrefix)}, {"Llave por defecto", l.Config.Keys.DefaultKey},
-				{"Datos de bw", data}, {"Sesión de bw", state},
+				{msg.T("profile.profile"), args[0]}, {"Servidor", orDash(b.Server, "bitwarden.com")}, {"Alcance", b.Scope},
+				{msg.T("profile.organization"), orDash(b.Organization, "-")}, {msg.T("profile.collection"), orDash(b.Collection, "-")},
+				{"Prefijo", fmt.Sprintf("%q", b.ItemPrefix)}, {msg.T("profile.default_key"), l.Config.Keys.DefaultKey},
+				{msg.T("profile.bw_data"), data}, {msg.T("profile.bw_session"), state},
 			} {
 				_, _ = fmt.Fprintf(tw, "%s\t%s\n", kv[0], kv[1])
 			}
@@ -482,8 +477,8 @@ func newProfileShowCmd(a *app) *cobra.Command {
 
 func newProfileUseCmd(a *app) *cobra.Command {
 	return &cobra.Command{
-		Use:     "use <nombre>",
-		Short:   "Cambia el perfil que se usa por defecto (profile.default)",
+		Use:     msg.T("profile.use_name"),
+		Short:   msg.T("profile.changes_the_profile_used_by"),
 		Example: "  " + buildinfo.Name + " profile use empresa-a\n  " + buildinfo.Name + " profile use " + config.DefaultProfile,
 		Args:    cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -497,9 +492,9 @@ func newProfileUseCmd(a *app) *cobra.Command {
 				return err
 			}
 			if _, err := config.SetKey(l.Path, "profile.default", name, a.now()); err != nil {
-				return &ui.UserError{Msg: fmt.Sprintf("no se pudo guardar la configuración: %v", err), Code: ui.ExitError, Err: err}
+				return &ui.UserError{Msg: fmt.Sprintf(msg.T("profile.could_not_save_the_configuration"), err), Code: ui.ExitError, Err: err}
 			}
-			_, _ = fmt.Fprintf(a.stdout, "Perfil por defecto: %s. Recuerda activar su cuenta en la app de Bitwarden para conectar.\n", name)
+			_, _ = fmt.Fprintf(a.stdout, msg.T("profile.default_profile_s_remember_to"), name)
 			return nil
 		},
 	}

@@ -212,7 +212,7 @@ func (a *app) importTarget(ctx context.Context, v vault.Vault, cfg config.Config
 		if len(colls) == 0 {
 			return t, &ui.UserError{Msg: "la organización no tiene ninguna colección que puedas usar", Code: ui.ExitError}
 		}
-		coll, err := pickRef(prompt, ui.Question{Title: titleCollection, Flag: "--collection"}, "", colls)
+		coll, err := pickRef(prompt, ui.Question{Title: titleCollection(), Flag: "--collection"}, "", colls)
 		if err != nil {
 			return t, err
 		}

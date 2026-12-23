@@ -70,8 +70,8 @@ func TestProfileAddAsksAndListsOrganizationAndCollection(t *testing.T) {
 	acct := &fakeAccount{state: "unauthenticated"}
 	w.account = acct
 	w.prompt = &scripted{interactive: true,
-		texts:   map[string]string{titleProfileName: "globex", titleServerURL: "https://vault.globex.example"},
-		selects: map[string]string{titleServer: serverOther, titleOrganization: "org-1", titleCollection: "col-1"},
+		texts:   map[string]string{titleProfileName(): "globex", titleServerURL(): "https://vault.globex.example"},
+		selects: map[string]string{titleServer(): serverOther, titleOrganization(): "org-1", titleCollection(): "col-1"},
 	}
 	if code := w.runInteractive("profile", "add"); code != ui.ExitOK {
 		t.Fatalf("exit %d: %s", code, w.errOut.String())
@@ -88,7 +88,7 @@ func TestProfileAddAsksAndListsOrganizationAndCollection(t *testing.T) {
 func TestProfileAddWithoutOrganization(t *testing.T) {
 	w := newWorld(t)
 	w.account = &fakeAccount{state: "unauthenticated"}
-	w.prompt = &scripted{interactive: true, selects: map[string]string{titleServer: "", titleOrganization: ""}}
+	w.prompt = &scripted{interactive: true, selects: map[string]string{titleServer(): "", titleOrganization(): ""}}
 	if code := w.runInteractive("profile", "add", "solo"); code != ui.ExitOK {
 		t.Fatalf("exit %d: %s", code, w.errOut.String())
 	}
@@ -134,7 +134,7 @@ func TestProfileListShowUseAndLogin(t *testing.T) {
 
 func TestOrganizationKeyWithoutCollectionAsks(t *testing.T) {
 	w := newWorld(t)
-	w.prompt = &scripted{interactive: true, selects: map[string]string{titleCollection: "col-1"}}
+	w.prompt = &scripted{interactive: true, selects: map[string]string{titleCollection(): "col-1"}}
 	a := newApp(nil, &w.out, &w.errOut)
 	a.prompter = func() ui.Prompter { return w.prompt }
 	cfg := config.Defaults()
