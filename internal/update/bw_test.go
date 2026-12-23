@@ -70,7 +70,7 @@ func TestFetchBW(t *testing.T) {
 			}))
 			t.Cleanup(s.Close)
 			dest := filepath.Join(t.TempDir(), "bin", "bw")
-			version, err := Client{Repo: "o/r", API: s.URL}.FetchBW(context.Background(), "linux", "amd64", dest)
+			version, err := BWClient{Repo: "o/r", API: s.URL}.FetchBW(context.Background(), "linux", "amd64", dest)
 			if tt.wantErr == "" {
 				got, rerr := os.ReadFile(dest)
 				if err != nil || rerr != nil || version != "2026.1.0" || string(got) != "the bw program" {

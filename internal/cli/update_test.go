@@ -15,7 +15,7 @@ import (
 
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 	"go.letkode.cl/bwkeyssh/internal/ui"
-	"go.letkode.cl/bwkeyssh/internal/update"
+	kit "go.letkode.cl/cli-kit/update"
 )
 
 // publish serves a release of version, signed unless asked not to.
@@ -33,7 +33,7 @@ func publish(t *testing.T, w *world, version string, signed bool, files map[stri
 	}
 	served["checksums.txt"] = sums
 	if signed {
-		served["checksums.txt.sig"] = update.Sign(version, sums, priv)
+		served["checksums.txt.sig"] = kit.Sign(version, sums, priv)
 	}
 	var s *httptest.Server
 	s = httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
@@ -48,8 +48,8 @@ func publish(t *testing.T, w *world, version string, signed bool, files map[stri
 		_ = json.NewEncoder(rw).Encode(map[string]any{"tag_name": "v" + version, "assets": assets})
 	}))
 	t.Cleanup(s.Close)
-	w.releases = func() (update.Client, error) {
-		return update.Client{Repo: "o/r", API: s.URL, PublicKey: pub}, nil
+	w.releases = func() (kit.Client, error) {
+		return kit.Client{Repo: "o/r", API: s.URL, PublicKey: pub}, nil
 	}
 }
 

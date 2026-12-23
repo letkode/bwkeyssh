@@ -7,6 +7,7 @@ require (
 	github.com/Microsoft/go-winio v0.6.2
 	github.com/charmbracelet/huh v1.0.1
 	github.com/spf13/cobra v1.10.2
+	go.letkode.cl/cli-kit v0.3.0
 	golang.org/x/crypto v0.60.0
 	golang.org/x/term v0.48.0
 )
