@@ -41,6 +41,11 @@ func publish(t *testing.T, w *world, version string, signed bool, files map[stri
 			_, _ = rw.Write(served[name])
 			return
 		}
+		// Only what GitHub serves: the latest release and a tag, which has the "v" the releases are tagged with.
+		if r.URL.Path != "/repos/o/r/releases/latest" && r.URL.Path != "/repos/o/r/releases/tags/v"+version {
+			http.NotFound(rw, r)
+			return
+		}
 		assets := []map[string]string{}
 		for name := range served {
 			assets = append(assets, map[string]string{"name": name, "url": s.URL + "/files/" + name})
@@ -49,7 +54,9 @@ func publish(t *testing.T, w *world, version string, signed bool, files map[stri
 	}))
 	t.Cleanup(s.Close)
 	w.releases = func() (kit.Client, error) {
-		return kit.Client{Repo: "o/r", API: s.URL, PublicKey: pub}, nil
+		c := newReleaseClient(pub, "")
+		c.Repo, c.API = "o/r", s.URL
+		return c, nil
 	}
 }
 

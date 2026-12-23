@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"os"
@@ -46,7 +47,13 @@ func (a *app) releaseClient() (kit.Client, error) {
 	if err != nil {
 		return kit.Client{}, err
 	}
-	return kit.Client{Repo: buildinfo.Repo, PublicKey: key, Token: a.getenv(buildinfo.EnvPrefix() + "GITHUB_TOKEN")}, nil
+	return newReleaseClient(key, a.getenv(buildinfo.EnvPrefix()+"GITHUB_TOKEN")), nil
+}
+
+// newReleaseClient reads the releases of this program.
+func newReleaseClient(key ed25519.PublicKey, token string) kit.Client {
+	// Releases are tagged v<version>, and Version builds the tag from this prefix.
+	return kit.Client{Repo: buildinfo.Repo, PublicKey: key, Token: token, TagPrefix: "v"}
 }
 
 // downloadWindowsBinary gets the Windows executable of this same release.
