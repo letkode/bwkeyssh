@@ -13,14 +13,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/letkode/bwkeyssh/internal/agent"
-	"github.com/letkode/bwkeyssh/internal/config"
-	"github.com/letkode/bwkeyssh/internal/keys"
-	"github.com/letkode/bwkeyssh/internal/platform"
-	"github.com/letkode/bwkeyssh/internal/ui"
-	"github.com/letkode/bwkeyssh/internal/update"
-	"github.com/letkode/bwkeyssh/internal/vault"
-	"github.com/letkode/bwkeyssh/internal/vault/fake"
+	"go.letkode.cl/bwkeyssh/internal/agent"
+	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/keys"
+	"go.letkode.cl/bwkeyssh/internal/platform"
+	"go.letkode.cl/bwkeyssh/internal/ui"
+	"go.letkode.cl/bwkeyssh/internal/update"
+	"go.letkode.cl/bwkeyssh/internal/vault"
+	"go.letkode.cl/bwkeyssh/internal/vault/fake"
 )
 
 var fixtures = filepath.Join("..", "..", "testdata", "keys")

@@ -4,7 +4,7 @@ package main
 import (
 	"os"
 
-	"github.com/letkode/bwkeyssh/internal/cli"
+	"go.letkode.cl/bwkeyssh/internal/cli"
 )
 
 func main() {

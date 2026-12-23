@@ -15,8 +15,8 @@ builds:
       - -trimpath
     ldflags:
       - -s -w
-      - -X github.com/letkode/bwkeyssh/internal/buildinfo.Version={{ .Version }}
-      - -X github.com/letkode/bwkeyssh/internal/buildinfo.Commit={{ .ShortCommit }}
+      - -X go.letkode.cl/bwkeyssh/internal/buildinfo.Version={{ .Version }}
+      - -X go.letkode.cl/bwkeyssh/internal/buildinfo.Commit={{ .ShortCommit }}
 
 archives:
   - formats: [binary]

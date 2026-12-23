@@ -11,7 +11,7 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"github.com/letkode/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 )
 
 // fakeEnv builds an Env from a map of variables and a /proc/version text.

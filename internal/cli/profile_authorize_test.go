@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/letkode/bwkeyssh/internal/platform"
-	"github.com/letkode/bwkeyssh/internal/ui"
+	"go.letkode.cl/bwkeyssh/internal/platform"
+	"go.letkode.cl/bwkeyssh/internal/ui"
 )
 
 // acmeHostWorld has a host "job" of profile acme, whose key is "work".

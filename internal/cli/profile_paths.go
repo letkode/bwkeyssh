@@ -3,8 +3,8 @@ package cli
 import (
 	"path/filepath"
 
-	"github.com/letkode/bwkeyssh/internal/config"
-	"github.com/letkode/bwkeyssh/internal/platform"
+	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/platform"
 )
 
 // otherProfile is the active profile when it is not the default account,

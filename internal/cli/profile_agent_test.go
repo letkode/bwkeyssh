@@ -5,10 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"go.letkode.cl/bwkeyssh/internal/agent"
+	"go.letkode.cl/bwkeyssh/internal/ui"
 	"golang.org/x/crypto/ssh"
-
-	"github.com/letkode/bwkeyssh/internal/agent"
-	"github.com/letkode/bwkeyssh/internal/ui"
 )
 
 func fingerprintOfPub(t *testing.T, line string) string {

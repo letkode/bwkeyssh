@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/letkode/bwkeyssh/internal/ui"
+	"go.letkode.cl/bwkeyssh/internal/ui"
 )
 
 // connectWorld has the .pub files of two keys and a fake ssh that records

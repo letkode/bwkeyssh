@@ -10,10 +10,9 @@ import (
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
-
-	"github.com/letkode/bwkeyssh/internal/buildinfo"
-	"github.com/letkode/bwkeyssh/internal/config"
-	"github.com/letkode/bwkeyssh/internal/ui"
+	"go.letkode.cl/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/ui"
 )
 
 func newConfigCmd(a *app) *cobra.Command {

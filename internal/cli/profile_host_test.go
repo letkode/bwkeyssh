@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/letkode/bwkeyssh/internal/ui"
+	"go.letkode.cl/bwkeyssh/internal/ui"
 )
 
 const twoProfiles = "[profiles.acme]\ndefault_key = \"work\"\n"

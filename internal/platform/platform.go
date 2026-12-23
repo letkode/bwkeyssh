@@ -15,7 +15,7 @@ import (
 	"sync"
 	"unicode/utf16"
 
-	"github.com/letkode/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 )
 
 // Kind is the kind of system the command runs on.

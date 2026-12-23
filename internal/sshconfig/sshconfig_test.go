@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/letkode/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 )
 
 // n puts the command name in a text written with the NAME placeholder.

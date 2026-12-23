@@ -13,15 +13,14 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
-
-	"github.com/letkode/bwkeyssh/internal/agent"
-	"github.com/letkode/bwkeyssh/internal/buildinfo"
-	"github.com/letkode/bwkeyssh/internal/config"
-	"github.com/letkode/bwkeyssh/internal/keys"
-	"github.com/letkode/bwkeyssh/internal/platform"
-	"github.com/letkode/bwkeyssh/internal/profile"
-	"github.com/letkode/bwkeyssh/internal/sshconfig"
-	"github.com/letkode/bwkeyssh/internal/ui"
+	"go.letkode.cl/bwkeyssh/internal/agent"
+	"go.letkode.cl/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/keys"
+	"go.letkode.cl/bwkeyssh/internal/platform"
+	"go.letkode.cl/bwkeyssh/internal/profile"
+	"go.letkode.cl/bwkeyssh/internal/sshconfig"
+	"go.letkode.cl/bwkeyssh/internal/ui"
 )
 
 // maxOfferedKeys is how many keys a server usually accepts being offered

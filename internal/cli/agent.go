@@ -9,11 +9,10 @@ import (
 	"syscall"
 
 	"github.com/spf13/cobra"
-
-	"github.com/letkode/bwkeyssh/internal/agent"
-	"github.com/letkode/bwkeyssh/internal/buildinfo"
-	"github.com/letkode/bwkeyssh/internal/platform"
-	"github.com/letkode/bwkeyssh/internal/ui"
+	"go.letkode.cl/bwkeyssh/internal/agent"
+	"go.letkode.cl/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/platform"
+	"go.letkode.cl/bwkeyssh/internal/ui"
 )
 
 // windowsBinary is where setup puts the Windows executable that the WSL

@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/letkode/bwkeyssh/internal/buildinfo"
-	"github.com/letkode/bwkeyssh/internal/fileutil"
+	"go.letkode.cl/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/fileutil"
 )
 
 // Change says what an edit did.
