@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+
+	"go.letkode.cl/bwkeyssh/internal/msg"
 )
 
 // Exit codes returned by the command.
@@ -81,14 +83,14 @@ func printError(w io.Writer, err error, verbose bool) {
 	}
 	var ue *UserError
 	if !errors.As(err, &ue) {
-		_, _ = fmt.Fprintf(w, "Error: %s\n", err)
+		_, _ = fmt.Fprintf(w, msg.T("ui.error_label"), err)
 		return
 	}
-	_, _ = fmt.Fprintf(w, "Error: %s\n", ue.Msg)
+	_, _ = fmt.Fprintf(w, msg.T("ui.error_label"), ue.Msg)
 	if verbose && ue.Err != nil {
-		_, _ = fmt.Fprintf(w, "Detalle: %s\n", ue.Err)
+		_, _ = fmt.Fprintf(w, msg.T("ui.detail_label"), ue.Err)
 	}
 	if ue.Hint != "" {
-		_, _ = fmt.Fprintf(w, "Sugerencia: %s\n", ue.Hint)
+		_, _ = fmt.Fprintf(w, msg.T("ui.hint_label"), ue.Hint)
 	}
 }
