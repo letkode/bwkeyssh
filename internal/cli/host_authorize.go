@@ -16,6 +16,7 @@ import (
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 	"go.letkode.cl/bwkeyssh/internal/config"
 	"go.letkode.cl/bwkeyssh/internal/keys"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/platform"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 	"golang.org/x/crypto/ssh"
@@ -31,11 +32,9 @@ var unsafeComment = regexp.MustCompile(`[^A-Za-z0-9._@+-]`)
 func newHostAuthorizeCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	cmd := &cobra.Command{
-		Use:   "authorize <alias>",
-		Short: "Autoriza en el servidor la llave de un host (como ssh-copy-id)",
-		Long: "Conecta al servidor del host con una llave que ya tenga acceso (--with, de cualquier perfil; por defecto\n" +
-			"keys.default_key; si no hay ninguna, ssh pregunta la contraseña) y agrega la llave pública del host a ~/.ssh/authorized_keys si no está,\n" +
-			"con los permisos correctos. Repetirlo no duplica la línea. Si no puede, muestra cómo hacerlo a mano.",
+		Use:     "authorize <alias>",
+		Short:   msg.T("host_authorize.authorizes_the_key_of_a"),
+		Long:    msg.T("host_authorize.connects_to_the_server_of"),
 		Example: "  " + name + " host authorize produccion\n  " + name + " host authorize produccion --with id_ed25519",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -47,7 +46,7 @@ func newHostAuthorizeCmd(a *app) *cobra.Command {
 			return a.runHostAuthorize(cmd.Context(), l.Config, strings.TrimSpace(args[0]), with)
 		},
 	}
-	cmd.Flags().String("with", "", "llave que ya tiene acceso al servidor, de cualquier perfil (por defecto keys.default_key)")
+	cmd.Flags().String("with", "", msg.T("host_authorize.key_that_already_has_access"))
 	return cmd
 }
 
@@ -67,8 +66,8 @@ func (a *app) runHostAuthorize(ctx context.Context, cfg config.Config, alias, wi
 	}
 	if !found {
 		return &ui.UserError{
-			Msg:  fmt.Sprintf("no hay un host llamado %q en la configuración administrada", alias),
-			Hint: "mira los que hay con: " + buildinfo.Name + " host list",
+			Msg:  fmt.Sprintf(msg.T("host_authorize.there_is_no_host_called"), alias),
+			Hint: fmt.Sprintf(msg.T("host_authorize.see_the_existing_ones_with"), buildinfo.Name),
 			Code: ui.ExitError,
 		}
 	}
@@ -87,7 +86,7 @@ func (a *app) runHostAuthorize(ctx context.Context, cfg config.Config, alias, wi
 		keyName = cfg.Keys.DefaultKey
 	}
 	if !validKeyName(keyName) {
-		return ui.UsageError("indica la llave con host add --key", "el host %q no tiene una llave válida", alias)
+		return ui.UsageError(msg.T("host_authorize.give_the_key_with_host"), msg.T("host_authorize.the_host_q_has_no"), alias)
 	}
 	pubPath := t.pubPath(keyName)
 	if host.IdentityFile != "" {
@@ -97,7 +96,7 @@ func (a *app) runHostAuthorize(ctx context.Context, cfg config.Config, alias, wi
 	if err != nil {
 		return &ui.UserError{
 			Msg:  err.Error(),
-			Hint: fmt.Sprintf("créalo con: %s keys pub %s%s", buildinfo.Name, keyName, profileFlag(t.profile)),
+			Hint: fmt.Sprintf(msg.T("host_authorize.create_it_with_s_keys"), buildinfo.Name, keyName, profileFlag(t.profile)),
 			Code: ui.ExitError, Err: err,
 		}
 	}
@@ -108,7 +107,7 @@ func (a *app) runHostAuthorize(ctx context.Context, cfg config.Config, alias, wi
 	}
 	with = strings.TrimSuffix(strings.TrimSpace(with), ".pub")
 	if with != "" && !validKeyName(with) {
-		return ui.UsageError("indica solo el nombre de la llave, sin ruta", "nombre de llave no válido: %q", with)
+		return ui.UsageError(msg.T("host_authorize.give_only_the_name_of"), msg.T("host_authorize.invalid_key_name_q"), with)
 	}
 	access, err := a.accessKeys(cfg, t, with, pubPath)
 	if err != nil {
@@ -118,37 +117,36 @@ func (a *app) runHostAuthorize(ctx context.Context, cfg config.Config, alias, wi
 		args = append(args, "-i", path)
 	}
 	if wanted := orDash(with, cfg.Keys.DefaultKey); len(access) == 0 && wanted != keyName && validKeyName(wanted) {
-		_, _ = fmt.Fprintf(a.stderr, "AVISO: falta %s; se conecta sin indicar esa llave. Ejecuta: %s keys pub %s\n", t.pubPath(wanted), buildinfo.Name, wanted)
+		_, _ = fmt.Fprintf(a.stderr, msg.T("host_authorize.warning_s_is_missing_connecting"), t.pubPath(wanted), buildinfo.Name, wanted)
 	}
 	args = append(args, alias, "sh", "-s")
 
 	out, err := a.captureSSH(ctx, args, strings.NewReader(authorizeScript(line)))
 	manual := manualAuthorize(plat.Kind() == platform.Windows, pubPath, host.HostName, host.Alias, host.User, host.Port)
-	hint := "comprueba que la llave --with tenga acceso, o autoriza a mano: " + manual
+	hint := fmt.Sprintf(msg.T("host_authorize.check_that_the_with_key"), manual)
 	if len(cfg.Profiles) > 0 {
-		hint = "activa en la app la cuenta que tiene una llave con acceso (--with acepta llaves de cualquier perfil),\n" +
-			"o autoriza a mano: " + manual
+		hint = fmt.Sprintf(msg.T("host_authorize.activate_in_the_app_the"), manual)
 	}
 	switch {
 	case errors.Is(err, errSSHNotFound):
-		return &ui.UserError{Msg: "no se encontró el cliente ssh", Hint: "instala OpenSSH o autoriza a mano: " + manual, Code: ui.ExitError, Err: err}
+		return &ui.UserError{Msg: msg.T("host_authorize.the_ssh_client_was_not"), Hint: fmt.Sprintf(msg.T("host_authorize.install_openssh_or_authorize_by"), manual), Code: ui.ExitError, Err: err}
 	case err != nil:
 		return &ui.UserError{
-			Msg:  fmt.Sprintf("no se pudo autorizar la llave en %s: %v", alias, err),
+			Msg:  fmt.Sprintf(msg.T("host_authorize.could_not_authorize_the_key"), alias, err),
 			Hint: hint,
 			Code: ui.ExitError, Err: err,
 		}
 	}
 	switch {
 	case bytes.Contains(out, []byte(markExists)):
-		_, _ = fmt.Fprintf(a.stdout, "YA AUTORIZADA  %s ya estaba en authorized_keys de %s\n", keyName, alias)
+		_, _ = fmt.Fprintf(a.stdout, msg.T("host_authorize.already_authorized_s_was_already"), keyName, alias)
 	case bytes.Contains(out, []byte(markAdded)):
-		_, _ = fmt.Fprintf(a.stdout, "AUTORIZADA     %s agregada a authorized_keys de %s\n", keyName, alias)
+		_, _ = fmt.Fprintf(a.stdout, msg.T("host_authorize.authorized_s_added_to_authorized"), keyName, alias)
 	default:
-		return &ui.UserError{Msg: "el servidor no confirmó el cambio", Hint: "autoriza a mano: " + manual, Code: ui.ExitError}
+		return &ui.UserError{Msg: msg.T("host_authorize.the_server_did_not_confirm"), Hint: "autoriza a mano: " + manual, Code: ui.ExitError}
 	}
 	// Plain ssh offers the host's own key; connect would add the default one.
-	_, _ = fmt.Fprintf(a.stdout, "Pruébalo con: ssh %s\n", alias)
+	_, _ = fmt.Fprintf(a.stdout, msg.T("host_authorize.try_it_with_ssh_s"), alias)
 	return nil
 }
 
@@ -157,11 +155,11 @@ func (a *app) runHostAuthorize(ctx context.Context, cfg config.Config, alias, wi
 func authorizedLine(path string) (string, error) {
 	data, err := os.ReadFile(path) //nolint:gosec // a .pub in the user's .ssh folder
 	if err != nil {
-		return "", fmt.Errorf("no se puede leer %s: %w", path, err)
+		return "", fmt.Errorf(msg.T("host_authorize.cannot_read_s_w"), path, err)
 	}
 	pub, comment, _, _, err := ssh.ParseAuthorizedKey(data)
 	if err != nil {
-		return "", fmt.Errorf("%s no es una llave pública válida: %w", path, err)
+		return "", fmt.Errorf(msg.T("host_authorize.s_is_not_a_valid"), path, err)
 	}
 	return strings.TrimSpace(keys.AuthorizedKey(pub, unsafeComment.ReplaceAllString(comment, "_"))), nil
 }
@@ -231,8 +229,7 @@ func manualAuthorize(windows bool, pubPath, hostName, alias, user string, port i
 		if port != 0 {
 			target += " (puerto " + strconv.Itoa(port) + ")"
 		}
-		return fmt.Sprintf("muestra la llave con Get-Content %s y pégala en una línea al final de\n"+
-			"  ~/.ssh/authorized_keys de %s (no la envíes por tubería)", pubPath, target)
+		return fmt.Sprintf(msg.T("host_authorize.show_the_key_with_get"), pubPath, target)
 	}
 	cmd := "ssh-copy-id -i " + pubPath
 	if port != 0 {
