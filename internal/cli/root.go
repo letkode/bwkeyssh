@@ -144,7 +144,7 @@ func helpHint(cmd *cobra.Command) string {
 // errors into usage errors.
 func localize(root *cobra.Command) {
 	cobra.AddTemplateFunc("useLine", func(c *cobra.Command) string {
-		return strings.Replace(c.UseLine(), "[flags]", "[opciones]", 1)
+		return strings.Replace(c.UseLine(), "[flags]", msg.T("root.options_placeholder"), 1)
 	})
 	root.SetUsageTemplate(usageTemplate())
 	root.PersistentFlags().BoolP("help", "h", false, msg.T("root.shows_the_help"))
