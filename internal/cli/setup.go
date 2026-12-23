@@ -101,6 +101,9 @@ func newSetupCmd(a *app) *cobra.Command {
 			if s.ctx == nil {
 				s.ctx = context.Background()
 			}
+			if err := s.chooseLanguage(); err != nil {
+				return err
+			}
 			s.run()
 			if s.errors > 0 {
 				return &ui.UserError{Msg: fmt.Sprintf(msg.T("setup.the_setup_is_incomplete_d"), s.errors), Code: ui.ExitError}
@@ -132,34 +135,36 @@ func (s *setupRun) consent(question string) bool {
 }
 
 // chooseLanguage asks for the language the first time, if there is a terminal and nothing already says it.
-func (s *setupRun) chooseLanguage() {
+//
+// An error means the question was cancelled (Ctrl+C): setup stops, as it does at any other question.
+func (s *setupRun) chooseLanguage() error {
 	if s.getenv(buildinfo.EnvPrefix()+"LANG") != "" || s.cfg.UI.Language != "" {
-		return
+		return nil
 	}
 	prompt := s.askPrompter()
 	if !prompt.Interactive() {
-		return
+		return nil
 	}
 	choice, err := prompt.Select(ui.Question{Title: "Language / Idioma", Flag: "config set ui.language"},
 		[]ui.Option{{Label: "English", Value: "en"}, {Label: "Español", Value: "es"}})
 	if err != nil {
-		return
+		return err
 	}
 	lang, ok := i18n.Parse(choice)
 	path, err := s.configPath()
 	if !ok || err != nil {
-		return
+		return nil
 	}
 	if _, err := config.SetKey(path, "ui.language", string(lang), s.now()); err != nil {
 		s.warn(msg.T("config.could_not_save_the_configuration"), err)
-		return
+		return nil
 	}
 	msg.Init(lang)
 	s.ok(msg.T("setup.language_saved"), lang, path)
+	return nil
 }
 
 func (s *setupRun) run() {
-	s.chooseLanguage()
 	s.bw = "bw"
 	if self, err := s.executablePath(); err == nil && s.plat.Kind() != platform.Windows {
 		s.localBin = filepath.Dir(self) == filepath.Join(s.plat.HomeDir(), ".local", "bin")
