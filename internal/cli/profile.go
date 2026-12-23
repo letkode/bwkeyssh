@@ -463,9 +463,9 @@ func newProfileShowCmd(a *app) *cobra.Command {
 			b := l.Config.Bitwarden
 			tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
 			for _, kv := range [][2]string{
-				{msg.T("profile.profile"), args[0]}, {"Servidor", orDash(b.Server, "bitwarden.com")}, {"Alcance", b.Scope},
+				{msg.T("profile.profile"), args[0]}, {msg.T("profile.server"), orDash(b.Server, "bitwarden.com")}, {msg.T("profile.scope"), b.Scope},
 				{msg.T("profile.organization"), orDash(b.Organization, "-")}, {msg.T("profile.collection"), orDash(b.Collection, "-")},
-				{"Prefijo", fmt.Sprintf("%q", b.ItemPrefix)}, {msg.T("profile.default_key"), l.Config.Keys.DefaultKey},
+				{msg.T("profile.prefix"), fmt.Sprintf("%q", b.ItemPrefix)}, {msg.T("profile.default_key"), l.Config.Keys.DefaultKey},
 				{msg.T("profile.bw_data"), data}, {msg.T("profile.bw_session"), state},
 			} {
 				_, _ = fmt.Fprintf(tw, "%s\t%s\n", kv[0], kv[1])

@@ -94,13 +94,13 @@ func newHostListCmd(a *app) *cobra.Command {
 			header := msg.T("host_list.alias_server_user_port_key")
 			withProfiles := len(l.Config.Profiles) > 0
 			if withProfiles {
-				header += "\tPERFIL"
+				header += msg.T("host_list.profile")
 			}
 			_, _ = fmt.Fprintln(tw, header)
 			for _, r := range rows {
 				key := r.Key
 				if r.Agent {
-					key = "(agente)"
+					key = msg.T("host_list.agent")
 				}
 				line := fmt.Sprintf("%s\t%s\t%s\t%d\t%s\t%s", r.Alias, r.HostName, r.User, r.Port, key, r.Target)
 				if withProfiles {

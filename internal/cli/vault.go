@@ -161,7 +161,7 @@ func scopeFor(ctx context.Context, v vault.Vault, cfg config.Config) (vault.Scop
 	if cfg.Bitwarden.Organization != "" && scope.Kind != vault.ScopePersonal {
 		id, err := v.ResolveOrganization(ctx, cfg.Bitwarden.Organization)
 		if err != nil {
-			return scope, vaultNotFound(err, "organización")
+			return scope, vaultNotFound(err, msg.T("keys_import.organization"))
 		}
 		scope.OrganizationID = id
 	}

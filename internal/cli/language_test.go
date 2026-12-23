@@ -36,6 +36,8 @@ func TestLanguageOrder(t *testing.T) {
 		"the system when nothing is saved": {map[string]string{"LANG": "es_CL.UTF-8"}, "", false},
 		"English when nothing says":        {map[string]string{}, "", true},
 		"English variable":                 {map[string]string{"BWKEYSSH_LANG": "en"}, "", true},
+		"the ui.language variable":         {map[string]string{"BWKEYSSH_UI_LANGUAGE": "en"}, "[ui]\nlanguage = \"es\"\n", true},
+		"BWKEYSSH_LANG beats ui.language":  {map[string]string{"BWKEYSSH_LANG": "es", "BWKEYSSH_UI_LANGUAGE": "en"}, "", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t)

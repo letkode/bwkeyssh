@@ -5,7 +5,7 @@ import "go.letkode.cl/cli-kit/i18n"
 func init() {
 	register(i18n.En, map[string]string{
 		"keys_default.could_not_save_the_configuration": "could not save the configuration: %v",
-		"keys_default.default_key_s_it_was": `Default key: %s (it was already like that in %s)
+		"keys_default.default_key_s_it_was": `Default key: %s (already set in %s)
 `,
 		"keys_default.default_key_s_saved_in": `Default key: %s (saved in %s)
 `,

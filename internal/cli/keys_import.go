@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
@@ -340,7 +341,7 @@ func (a *app) importOne(ctx context.Context, v vault.Vault, cfg config.Config, t
 		return fail("%v", err)
 	}
 	defer clear(private)
-	n := a.newItem(cfg, target, e.name, "Importada", private, pub, e.fingerprint)
+	n := a.newItem(cfg, target, e.name, msg.T("keys_import.imported"), private, pub, e.fingerprint)
 	if _, err := v.CreateSSHKey(ctx, n); err != nil {
 		return fail(msg.T("keys_import.could_not_create_it_in"), vaultUserError(err))
 	}
@@ -423,9 +424,13 @@ func importErrorText(err error) string {
 
 func (a *app) printImportSummary(entries []*importEntry, dryRun bool) {
 	counts := map[string]int{}
+	width := 0 // the widest status word, which depends on the language
+	for _, st := range []string{statusImported(), statusWouldBe(), statusExists(), statusDuplicate(), statusSkipped(), statusFailed()} {
+		width = max(width, utf8.RuneCountInString(st))
+	}
 	for _, e := range entries {
 		counts[e.status]++
-		line := fmt.Sprintf("%-10s %s", e.status, e.path)
+		line := fmt.Sprintf("%-*s %s", width, e.status, e.path)
 		if e.detail != "" {
 			line += " — " + e.detail
 		}

@@ -170,7 +170,7 @@ func usageTemplate() string {
 	return msg.T("root.usage_if_runnable_useline_end")
 }
 
-// initLanguage sets the language of every text: BWKEYSSH_LANG, then ui.language of the configuration file, then the
+// initLanguage sets the language of every text: BWKEYSSH_LANG, then ui.language (its variable, then the configuration file), then the
 // system language, then English. It runs before the commands are built, so their help comes out translated. The
 // file is the usual one: --config is read later and does not change the language.
 func (a *app) initLanguage() {
@@ -179,6 +179,9 @@ func (a *app) initLanguage() {
 		if s, err := userconfig.Load(path); err == nil {
 			saved = s.Language
 		}
+	}
+	if v := a.getenv(config.EnvVar("ui.language")); v != "" { // the general variable of the key, below BWKEYSSH_LANG
+		saved = v
 	}
 	msg.Init(msg.Resolve(a.getenv, saved))
 }

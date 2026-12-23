@@ -127,7 +127,7 @@ func (a *app) askHost(args []string) (hostAnswers, error) {
 	}
 	portText := arg(3)
 	if portText == "" && prompt.Interactive() {
-		if portText, err = prompt.Text(ui.Question{Title: "Puerto", Default: "22", Validate: func(s string) error { _, err := parsePort(s); return err }}); err != nil {
+		if portText, err = prompt.Text(ui.Question{Title: msg.T("host_add.port"), Default: "22", Validate: func(s string) error { _, err := parsePort(s); return err }}); err != nil {
 			return h, err
 		}
 	}
@@ -260,7 +260,7 @@ func (a *app) writeHost(cfg config.Config, t sshTarget, h sshconfig.Host) error 
 	if err != nil {
 		return err
 	}
-	status := map[sshconfig.Change]string{sshconfig.Added: msg.T("host_add.added"), sshconfig.Replaced: "ACTUALIZADO", sshconfig.Unchanged: msg.T("host_add.no_changes")}[change]
+	status := map[sshconfig.Change]string{sshconfig.Added: msg.T("host_add.added"), sshconfig.Replaced: msg.T("host_add.updated"), sshconfig.Unchanged: msg.T("host_add.no_changes")}[change]
 	_, _ = fmt.Fprintf(a.stdout, "%-12s %s (%s, %s)\n", status, t.hostsPath(), h.Alias, t.label)
 	return nil
 }
@@ -313,7 +313,7 @@ func (a *app) hostNewKey(ctx context.Context, cfg config.Config, name string, ta
 			return "", err
 		}
 		defer clear(private)
-		if _, err := v.CreateSSHKey(ctx, a.newItem(cfg, target, name, "Generada", private, pub, keys.Fingerprint(pub))); err != nil {
+		if _, err := v.CreateSSHKey(ctx, a.newItem(cfg, target, name, msg.T("host_add.generated"), private, pub, keys.Fingerprint(pub))); err != nil {
 			return "", &ui.UserError{Msg: fmt.Sprintf(msg.T("host_add.could_not_create_the_key"), vaultUserError(err)), Code: ui.ExitError, Err: err}
 		}
 		publicKey = keys.AuthorizedKey(pub, name)

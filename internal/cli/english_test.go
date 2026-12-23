@@ -9,7 +9,7 @@ import (
 )
 
 // spanishWords are words and signs that only a Spanish text has.
-var spanishWords = regexp.MustCompile(`(?i)[áéíóúñ¿¡]|\b(llave|llaves|archivo|archivos|perfil|perfiles|falta|usa|ejecuta|desde|para|sin|con|una|los|las|del|que|hay|puede|debe|solo|más|este|esta|está|tienes|tiene|nombre|ruta|carpeta|versión|servicio|contraseña|muestra|lista|borra|escribe|agrega|quita|crea|abre|indica|revisa|repite|aquí|ahora|nuevo|nueva|antes|después|sesión|cuenta|opción|opciones|comando|comandos|ejemplos|uso|bóveda)\b`)
+var spanishWords = regexp.MustCompile(`(?i)[áéíóúñ¿¡]|\b(llave|llaves|archivo|archivos|perfil|perfiles|falta|usa|ejecuta|desde|para|sin|con|una|los|las|del|que|hay|puede|debe|solo|más|este|esta|está|tienes|tiene|aviso|causa|arreglo|puerto|alcance|prefijo|actualizado|eliminado|activado|agente|generada|importada|detalle|servidor|nombre|ruta|carpeta|versión|servicio|contraseña|muestra|lista|borra|escribe|agrega|quita|crea|abre|indica|revisa|repite|aquí|ahora|nuevo|nueva|antes|después|sesión|cuenta|opción|opciones|comando|comandos|ejemplos|uso|bóveda)\b`)
 
 // A run in English must not show a Spanish text.
 func TestNoSpanishLeftInEnglishRun(t *testing.T) {
@@ -77,4 +77,48 @@ func TestEnglishMessages(t *testing.T) {
 	if code := w.run("host", "list"); code != ui.ExitOK || !strings.Contains(w.out.String(), "There are no managed hosts") {
 		t.Errorf("exit %d:\n%s", code, w.out.String())
 	}
+}
+
+// Runs that print results of their own (not only help): none may show Spanish.
+func TestNoSpanishLeftInEnglishResults(t *testing.T) {
+	noSpanish := func(t *testing.T, what, out string) {
+		t.Helper()
+		if loc := spanishWords.FindStringIndex(out); loc != nil {
+			from := max(0, loc[0]-50)
+			t.Errorf("%s: Spanish in the English output: …%s…", what, strings.ReplaceAll(out[from:min(len(out), loc[1]+50)], "\n", "⏎"))
+		}
+	}
+	t.Run("doctor", func(t *testing.T) {
+		w, f := healthyWorld(t)
+		w.env["BWKEYSSH_LANG"] = "en"
+		f.bwVersion = "2024.12.0" // a warning, with its cause and fix
+		f.agentService = "START_TYPE : 2 AUTO_START"
+		w.run("doctor")
+		noSpanish(t, "doctor", w.out.String()+w.errOut.String())
+	})
+	t.Run("setup and uninstall", func(t *testing.T) {
+		w, _ := setupWorld(t)
+		w.env["BWKEYSSH_LANG"] = "en"
+		w.run("setup")
+		noSpanish(t, "setup", w.out.String()+w.errOut.String())
+		w.run("uninstall", "--yes")
+		noSpanish(t, "uninstall", w.out.String()+w.errOut.String())
+	})
+	t.Run("hosts and profiles", func(t *testing.T) {
+		w := newWorld(t)
+		w.env["BWKEYSSH_LANG"] = "en"
+		w.addKey("1", "my-server", "", "SHA256:abc", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGtest my-server")
+		for _, args := range [][]string{
+			{"host", "add", "gw", "server.example.com", "deploy", "--key", "my-server"},
+			{"host", "add", "gw", "server.example.com", "deploy", "--key", "my-server"}, // the second one updates
+			{"host", "list"},
+			{"profile", "add", "company-a", "--no-login"},
+			{"profile", "list"},
+			{"profile", "show", "company-a"},
+			{"keys", "list"},
+		} {
+			w.run(args...)
+			noSpanish(t, strings.Join(args, " "), w.out.String()+w.errOut.String())
+		}
+	})
 }
