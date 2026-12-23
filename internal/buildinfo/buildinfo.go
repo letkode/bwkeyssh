@@ -3,7 +3,7 @@
 // config and the workflows, where the command name is written literally.
 package buildinfo
 
-import "strings"
+import kit "go.letkode.cl/cli-kit/buildinfo"
 
 // Name is the command name. Every user-visible text, path, marker, service
 // name and environment variable prefix derives from it.
@@ -21,5 +21,5 @@ var (
 // EnvPrefix is the prefix of the environment variables read by the command,
 // e.g. "BWKEYSSH_".
 func EnvPrefix() string {
-	return strings.ToUpper(Name) + "_"
+	return kit.EnvPrefix(Name)
 }

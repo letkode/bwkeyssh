@@ -21,43 +21,27 @@ import (
 	"go.letkode.cl/bwkeyssh/internal/profile"
 	"go.letkode.cl/bwkeyssh/internal/sshconfig"
 	"go.letkode.cl/bwkeyssh/internal/ui"
+	"go.letkode.cl/cli-kit/doctor"
 )
 
 // maxOfferedKeys is how many keys a server usually accepts being offered
 // before it answers "Too many authentication failures".
 const maxOfferedKeys = 6
 
-const (
-	findingOK    = "ok"
-	findingWarn  = "warn"
-	findingError = "error"
-)
-
-// finding is the result of one check.
-type finding struct {
-	Check   string `json:"check"`
-	Status  string `json:"status"`
-	Message string `json:"message"`
-	Cause   string `json:"cause,omitempty"`
-	Fix     string `json:"fix,omitempty"`
-}
-
 type doctorRun struct {
 	*app
-	ctx      context.Context
-	cfg      config.Config
-	plat     platform.Platform
-	findings []finding
-	noAgent  bool
-	agent    agent.Result
+	ctx     context.Context
+	cfg     config.Config
+	plat    platform.Platform
+	report  doctor.Report
+	noAgent bool
+	agent   agent.Result
 }
 
-func (d *doctorRun) ok(check, format string, args ...any) {
-	d.findings = append(d.findings, finding{Check: check, Status: findingOK, Message: fmt.Sprintf(format, args...)})
-}
+func (d *doctorRun) ok(check, format string, args ...any) { d.report.OK(check, format, args...) }
 
-func (d *doctorRun) problem(status, check, message, cause, fix string) {
-	d.findings = append(d.findings, finding{Check: check, Status: status, Message: message, Cause: cause, Fix: fix})
+func (d *doctorRun) problem(status doctor.Status, check, message, cause, fix string) {
+	d.report.Add(doctor.Finding{Check: check, Status: status, Message: message, Cause: cause, Fix: fix})
 }
 
 const symptoms = `Síntomas que no se ven sin conectar:
@@ -91,7 +75,7 @@ func newDoctorCmd(a *app) *cobra.Command {
 				d.ctx = context.Background()
 			}
 			d.run()
-			return d.report()
+			return d.finish()
 		},
 	}
 }
@@ -107,35 +91,26 @@ func (d *doctorRun) run() {
 	if d.plat.Kind() != platform.Windows {
 		d.checkProfile()
 	} else if d.executionPolicy(d.ctx) == "Restricted" {
-		d.problem(findingWarn, "execution-policy", "PowerShell no ejecuta tu perfil (política Restricted)",
+		d.problem(doctor.StatusWarn, "execution-policy", "PowerShell no ejecuta tu perfil (política Restricted)",
 			"sshb no existe porque el perfil no se carga", "en PowerShell: "+allowProfiles+", o ejecuta "+buildinfo.Name+" setup")
 	}
 	d.checkSSHConfig(keys)
 	d.checkProfiles()
 }
 
-func (d *doctorRun) report() error {
-	var errs int
-	for _, f := range d.findings {
-		if f.Status == findingError {
-			errs++
-		}
-	}
+// labels are the words of the text output.
+var labels = doctor.Labels{OK: "OK", Warn: "AVISO", Error: "ERROR", Cause: "Causa", Fix: "Arreglo"}
+
+func (d *doctorRun) finish() error {
+	errs := d.report.Errors()
+	var err error
 	if d.opts.JSON {
-		if err := writeJSON(d.stdout, d.findings); err != nil {
-			return err
-		}
+		err = d.report.WriteJSON(d.stdout)
 	} else {
-		labels := map[string]string{findingOK: "OK", findingWarn: "AVISO", findingError: "ERROR"}
-		for _, f := range d.findings {
-			_, _ = fmt.Fprintf(d.stdout, "%-6s %s\n", labels[f.Status], f.Message)
-			if f.Cause != "" {
-				_, _ = fmt.Fprintf(d.stdout, "       Causa:   %s\n", f.Cause)
-			}
-			if f.Fix != "" {
-				_, _ = fmt.Fprintf(d.stdout, "       Arreglo: %s\n", f.Fix)
-			}
-		}
+		err = d.report.WriteText(d.stdout, labels)
+	}
+	if err != nil {
+		return err
 	}
 	switch {
 	case d.noAgent:
@@ -150,14 +125,14 @@ func (d *doctorRun) checkBW() {
 	out, err := d.runCommand(d.ctx, "bw", "--version")
 	switch {
 	case errors.Is(err, exec.ErrNotFound):
-		d.problem(findingError, "bw", "falta bw", "no está instalado o no está en el PATH", "instálalo desde https://bitwarden.com/help/cli/")
+		d.problem(doctor.StatusError, "bw", "falta bw", "no está instalado o no está en el PATH", "instálalo desde https://bitwarden.com/help/cli/")
 		return
 	case err != nil:
-		d.problem(findingError, "bw", "bw no responde", err.Error(), "reinstala bw")
+		d.problem(doctor.StatusError, "bw", "bw no responde", err.Error(), "reinstala bw")
 		return
 	}
 	if v := strings.TrimSpace(string(out)); bwTooOld(v) {
-		d.problem(findingWarn, "bw", "bw "+v+" es anterior a la "+minBWVersion, "versión no admitida", "actualiza bw")
+		d.problem(doctor.StatusWarn, "bw", "bw "+v+" es anterior a la "+minBWVersion, "versión no admitida", "actualiza bw")
 	} else {
 		d.ok("bw", "bw %s", v)
 	}
@@ -167,13 +142,13 @@ func (d *doctorRun) checkBW() {
 	}
 	switch {
 	case err != nil || json.Unmarshal(out, &status) != nil:
-		d.problem(findingWarn, "session", "no se pudo consultar la sesión de bw", "", "")
+		d.problem(doctor.StatusWarn, "session", "no se pudo consultar la sesión de bw", "", "")
 	case status.Status == "unauthenticated":
 		fix := "bw login"
 		if server := d.cfg.Bitwarden.Server; server != "" {
 			fix = "bw config server " + server + " && bw login"
 		}
-		d.problem(findingWarn, "session", "bw no tiene sesión iniciada", "nunca se ejecutó bw login", fix)
+		d.problem(doctor.StatusWarn, "session", "bw no tiene sesión iniciada", "nunca se ejecutó bw login", fix)
 	default:
 		d.ok("session", "bw tiene la sesión iniciada")
 	}
@@ -188,9 +163,9 @@ func (d *doctorRun) checkWindowsService() {
 	case strings.Contains(text, "DISABLED"), strings.Contains(text, "1060"):
 		d.ok("windows-agent", "el servicio ssh-agent de Windows no compite con Bitwarden")
 	case err != nil:
-		d.problem(findingWarn, "windows-agent", "no se pudo revisar el servicio ssh-agent de Windows", err.Error(), "")
+		d.problem(doctor.StatusWarn, "windows-agent", "no se pudo revisar el servicio ssh-agent de Windows", err.Error(), "")
 	default:
-		d.problem(findingError, "windows-agent", "el servicio ssh-agent de Windows está activo",
+		d.problem(doctor.StatusError, "windows-agent", "el servicio ssh-agent de Windows está activo",
 			"toma el pipe del agente y las llaves de Bitwarden no aparecen", disableServiceHint)
 	}
 }
@@ -199,14 +174,14 @@ func (d *doctorRun) checkBridge() {
 	fix := buildinfo.Name + " setup"
 	winHome, err := d.plat.WindowsHome(d.ctx)
 	if err != nil {
-		d.problem(findingError, "windows-exe", "no se detecta la carpeta de Windows", err.Error(), "")
+		d.problem(doctor.StatusError, "windows-exe", "no se detecta la carpeta de Windows", err.Error(), "")
 	} else {
 		s := &setupRun{app: d.app, ctx: d.ctx, plat: d.plat}
 		switch got, err := s.versionOf(windowsBinary(winHome)); {
 		case err != nil:
-			d.problem(findingError, "windows-exe", "falta el ejecutable de Windows o no se puede ejecutar", windowsBinary(winHome), fix)
+			d.problem(doctor.StatusError, "windows-exe", "falta el ejecutable de Windows o no se puede ejecutar", windowsBinary(winHome), fix)
 		case got != buildinfo.Version+" ("+buildinfo.Commit+")":
-			d.problem(findingWarn, "windows-exe", "el ejecutable de Windows es de otra versión: "+got, "se actualizó solo el de WSL", fix+" --windows-exe <ejecutable del mismo release>")
+			d.problem(doctor.StatusWarn, "windows-exe", "el ejecutable de Windows es de otra versión: "+got, "se actualizó solo el de WSL", fix+" --windows-exe <ejecutable del mismo release>")
 		default:
 			d.ok("windows-exe", "ejecutable de Windows al día")
 		}
@@ -219,10 +194,10 @@ func (d *doctorRun) checkBridge() {
 			d.ok("bridge", "el puente está activo (%s)", unitName())
 			return
 		}
-		d.problem(findingError, "bridge", "el puente no está activo", "el servicio no está instalado o se detuvo",
+		d.problem(doctor.StatusError, "bridge", "el puente no está activo", "el servicio no está instalado o se detuvo",
 			fix+"; detalle con: journalctl --user -u "+unitName())
 	default:
-		d.problem(findingWarn, "bridge", "systemd no está activo: el puente se arranca desde el perfil", "", "activa systemd en /etc/wsl.conf y repite "+fix)
+		d.problem(doctor.StatusWarn, "bridge", "systemd no está activo: el puente se arranca desde el perfil", "", "activa systemd en /etc/wsl.conf y repite "+fix)
 	}
 }
 
@@ -230,7 +205,7 @@ func (d *doctorRun) checkLegacy() {
 	s := &setupRun{app: d.app, ctx: d.ctx, plat: d.plat}
 	unit, blocks := s.legacyFound()
 	if (unit && s.unitActive(legacyUnit)) || len(blocks) > 0 {
-		d.problem(findingWarn, "legacy", "queda algo de la versión anterior", "usa el mismo socket que el puente", buildinfo.Name+" setup")
+		d.problem(doctor.StatusWarn, "legacy", "queda algo de la versión anterior", "usa el mismo socket que el puente", buildinfo.Name+" setup")
 	}
 }
 
@@ -244,20 +219,20 @@ func (d *doctorRun) checkAgent() int {
 		d.ok("agent", "el agente ofrece %d llave(s)", len(r.Keys))
 		if kind != platform.Windows {
 			if sock := d.getenv("SSH_AUTH_SOCK"); sock != r.Address {
-				d.problem(findingWarn, "auth-sock", fmt.Sprintf("SSH_AUTH_SOCK es %q y el agente está en %s", sock, r.Address),
+				d.problem(doctor.StatusWarn, "auth-sock", fmt.Sprintf("SSH_AUTH_SOCK es %q y el agente está en %s", sock, r.Address),
 					"esta terminal no cargó el perfil o apunta a otro agente", "abre una terminal nueva o ejecuta "+buildinfo.Name+" setup")
 			}
 		}
 		return len(r.Keys)
 	case agent.NoKeys:
-		d.problem(findingError, "agent", "el agente no tiene llaves (The agent has no identities)", "la bóveda está bloqueada", "desbloquea Bitwarden")
+		d.problem(doctor.StatusError, "agent", "el agente no tiene llaves (The agent has no identities)", "la bóveda está bloqueada", "desbloquea Bitwarden")
 	default:
 		d.noAgent = true
 		cause := "Bitwarden está cerrado o tiene el agente SSH desactivado"
 		if kind == platform.WSL {
 			cause = "Bitwarden está cerrado, tiene el agente SSH desactivado o el puente está caído"
 		}
-		d.problem(findingError, "agent", "no responde ningún agente (Error connecting to agent)", cause,
+		d.problem(doctor.StatusError, "agent", "no responde ningún agente (Error connecting to agent)", cause,
 			"abre Bitwarden y activa el agente SSH; "+buildinfo.Name+" setup")
 	}
 	return 0
@@ -271,14 +246,14 @@ func (d *doctorRun) checkProfile() {
 			return
 		}
 	}
-	d.problem(findingWarn, "profile", "el perfil del shell no está configurado",
+	d.problem(doctor.StatusWarn, "profile", "el perfil del shell no está configurado",
 		"sin NODE_OPTIONS, bw puede fallar en WSL con ETIMEDOUT o Syncing failed", buildinfo.Name+" setup")
 }
 
 func (d *doctorRun) checkSSHConfig(agentKeys int) {
 	targets, err := d.hostTargets(d.ctx, d.plat, "", "both")
 	if err != nil {
-		d.problem(findingError, "ssh-config", err.Error(), "", "")
+		d.problem(doctor.StatusError, "ssh-config", err.Error(), "", "")
 		return
 	}
 	def := d.cfg.Keys.DefaultKey
@@ -286,15 +261,15 @@ func (d *doctorRun) checkSSHConfig(agentKeys int) {
 		block, ok, err := profile.Block(t.configPath(), buildinfo.Name)
 		switch {
 		case err != nil || !ok:
-			d.problem(findingWarn, "include", t.configPath()+" no incluye los hosts administrados", "falta el Include", buildinfo.Name+" setup")
+			d.problem(doctor.StatusWarn, "include", t.configPath()+" no incluye los hosts administrados", "falta el Include", buildinfo.Name+" setup")
 		case len(d.cfg.Profiles) > 0 && !strings.Contains(strings.Join(block, "\n"), sshconfig.ProfileIncludeTarget()):
-			d.problem(findingWarn, "include", t.configPath()+" no incluye los hosts de los perfiles", "el Include es anterior a los perfiles", buildinfo.Name+" setup")
+			d.problem(doctor.StatusWarn, "include", t.configPath()+" no incluye los hosts de los perfiles", "el Include es anterior a los perfiles", buildinfo.Name+" setup")
 		default:
 			d.ok("include", "%s incluye los hosts administrados", t.configPath())
 		}
 		defPub := filepath.Join(t.sshDir, def+".pub")
 		if _, err := os.Stat(defPub); err != nil {
-			d.problem(findingWarn, "default-pub", "falta "+defPub, "sin él no se puede elegir la llave por defecto", buildinfo.Name+" keys pub "+def)
+			d.problem(doctor.StatusWarn, "default-pub", "falta "+defPub, "sin él no se puede elegir la llave por defecto", buildinfo.Name+" keys pub "+def)
 		} else {
 			d.ok("default-pub", "está el .pub de la llave por defecto en %s", t.sshDir)
 		}
@@ -321,7 +296,7 @@ func (d *doctorRun) checkLooseKeys(t sshTarget) {
 		if !private {
 			continue
 		}
-		d.problem(findingWarn, "private-key", "hay una llave privada en disco ("+protection+"): "+path,
+		d.problem(doctor.StatusWarn, "private-key", "hay una llave privada en disco ("+protection+"): "+path,
 			"quien lea el archivo se la lleva; además JetBrains puede usarla sin que lo notes",
 			buildinfo.Name+" keys import "+path+" --remove-originals (si Bitwarden ya tiene otra llave con ese nombre, renombra antes el archivo)")
 	}
@@ -352,7 +327,7 @@ func privateKeyFile(path string) (protection string, private bool) {
 func (d *doctorRun) checkHosts(t sshTarget, agentKeys int) {
 	hosts, err := sshconfig.List(t.hostsPath())
 	if err != nil {
-		d.problem(findingError, "hosts", err.Error(), "", "")
+		d.problem(doctor.StatusError, "hosts", err.Error(), "", "")
 		return
 	}
 	for _, h := range hosts {
@@ -360,27 +335,27 @@ func (d *doctorRun) checkHosts(t sshTarget, agentKeys int) {
 		if h.IdentityFile != "" {
 			key := keyOf(h.IdentityFile)
 			if _, err := os.Stat(identityPath(t.sshDir, h.IdentityFile)); err != nil {
-				d.problem(findingError, "host-pub", "el host "+who+" usa la llave "+key+" y falta su .pub",
+				d.problem(doctor.StatusError, "host-pub", "el host "+who+" usa la llave "+key+" y falta su .pub",
 					"ssh no puede elegirla en el agente", buildinfo.Name+" keys pub "+key+profileFlag(t.profile))
 			}
 		} else if agentKeys > maxOfferedKeys {
-			d.problem(findingWarn, "host-agent", fmt.Sprintf("el host %s no fija una llave y el agente tiene %d", who, agentKeys),
+			d.problem(doctor.StatusWarn, "host-agent", fmt.Sprintf("el host %s no fija una llave y el agente tiene %d", who, agentKeys),
 				"el servidor puede responder Too many authentication failures", buildinfo.Name+" host add "+h.Alias+" --key <llave>, salvo que el cliente lo exija así")
 		}
 		if h.Managed && h.IdentityFile != "" && h.PubkeyUnbound && !d.cfg.SSH.PubkeyUnbound {
-			d.problem(findingWarn, "unbound", "el host "+who+" tiene PubkeyAuthentication unbound",
+			d.problem(doctor.StatusWarn, "unbound", "el host "+who+" tiene PubkeyAuthentication unbound",
 				"JetBrains Gateway falla con Too many authentication failures (Socket closed)", rewriteHost(h)+profileFlag(t.profile)+" (reescribe el host)")
 		}
 		if h.Managed && strings.HasPrefix(h.IdentityAgent, `\`) {
-			d.problem(findingError, "agent-path", "el host "+who+" tiene la ruta del agente con \\ y ssh de Windows no la entiende",
+			d.problem(doctor.StatusError, "agent-path", "el host "+who+" tiene la ruta del agente con \\ y ssh de Windows no la entiende",
 				"ssh no llega al agente: Permission denied (publickey)", rewriteHost(h)+profileFlag(t.profile)+" (reescribe el host)")
 		}
 		if h.Managed && h.IdentityFile == "" && h.PubkeyUnbound {
-			d.problem(findingError, "agent-unbound", "el host "+who+" es de agente y tiene PubkeyAuthentication unbound",
+			d.problem(doctor.StatusError, "agent-unbound", "el host "+who+" es de agente y tiene PubkeyAuthentication unbound",
 				"JetBrains Gateway falla con Too many authentication failures (Socket closed)", rewriteHost(h)+profileFlag(t.profile)+" (reescribe el host)")
 		}
 		if h.Managed && h.IdentityFile != "" && d.cfg.SSH.PubkeyUnbound && !h.PubkeyUnbound {
-			d.problem(findingWarn, "pubkey-unbound", "el host "+who+" no tiene PubkeyAuthentication unbound",
+			d.problem(doctor.StatusWarn, "pubkey-unbound", "el host "+who+" no tiene PubkeyAuthentication unbound",
 				"el agente puede responder agent refused operation", rewriteHost(h)+profileFlag(t.profile)+" (reescribe el host)")
 		}
 	}
@@ -412,19 +387,19 @@ func (d *doctorRun) checkProfiles() {
 func (d *doctorRun) checkProfileSession(name string) {
 	l, err := d.profileConfig(name)
 	if err != nil {
-		d.problem(findingError, "profile-session", err.Error(), "", "")
+		d.problem(doctor.StatusError, "profile-session", err.Error(), "", "")
 		return
 	}
 	acct, err := d.accountFor(l.Config)
 	if err != nil {
-		d.problem(findingWarn, "profile-session", "no se pudo consultar la sesión del perfil "+name, err.Error(), "")
+		d.problem(doctor.StatusWarn, "profile-session", "no se pudo consultar la sesión del perfil "+name, err.Error(), "")
 		return
 	}
 	switch state, err := acct.Status(d.ctx); {
 	case err != nil:
-		d.problem(findingWarn, "profile-session", "no se pudo consultar la sesión del perfil "+name, err.Error(), "")
+		d.problem(doctor.StatusWarn, "profile-session", "no se pudo consultar la sesión del perfil "+name, err.Error(), "")
 	case state == "unauthenticated":
-		d.problem(findingWarn, "profile-session", "el perfil "+name+" no tiene sesión iniciada en bw", "",
+		d.problem(doctor.StatusWarn, "profile-session", "el perfil "+name+" no tiene sesión iniciada en bw", "",
 			buildinfo.Name+" profile login "+name)
 	default:
 		d.ok("profile-session", "el perfil %s tiene la sesión iniciada", name)
@@ -450,7 +425,7 @@ func (d *doctorRun) checkProfileAccount(name string, targets []sshTarget) {
 	if len(missing) == 0 {
 		return
 	}
-	d.problem(findingWarn, "profile-account",
+	d.problem(doctor.StatusWarn, "profile-account",
 		fmt.Sprintf("el agente no ofrece ahora las llaves del perfil %s (hosts: %s)", name, strings.Join(missing, ", ")),
 		"la app de Bitwarden solo sirve las llaves de la cuenta activa",
 		"activa la cuenta del perfil "+name+" en la app antes de conectar a esos hosts")

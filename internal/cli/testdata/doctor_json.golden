@@ -1,0 +1,63 @@
+[
+  {
+    "check": "bw",
+    "status": "warn",
+    "message": "bw 2024.12.0 es anterior a la 2025.1.2",
+    "cause": "versión no admitida",
+    "fix": "actualiza bw"
+  },
+  {
+    "check": "session",
+    "status": "warn",
+    "message": "bw no tiene sesión iniciada",
+    "cause": "nunca se ejecutó bw login",
+    "fix": "bw login"
+  },
+  {
+    "check": "windows-agent",
+    "status": "error",
+    "message": "el servicio ssh-agent de Windows está activo",
+    "cause": "toma el pipe del agente y las llaves de Bitwarden no aparecen",
+    "fix": "en PowerShell como administrador: Stop-Service ssh-agent; Set-Service ssh-agent -StartupType Disabled"
+  },
+  {
+    "check": "windows-exe",
+    "status": "ok",
+    "message": "ejecutable de Windows al día"
+  },
+  {
+    "check": "bridge",
+    "status": "ok",
+    "message": "el puente está activo (<name>-agent-bridge.service)"
+  },
+  {
+    "check": "agent",
+    "status": "ok",
+    "message": "el agente ofrece 2 llave(s)"
+  },
+  {
+    "check": "profile",
+    "status": "ok",
+    "message": "el perfil ~/.bashrc tiene el bloque (SSH_AUTH_SOCK, NODE_OPTIONS y sshb)"
+  },
+  {
+    "check": "include",
+    "status": "ok",
+    "message": "<home>/.ssh/config incluye los hosts administrados"
+  },
+  {
+    "check": "default-pub",
+    "status": "ok",
+    "message": "está el .pub de la llave por defecto en <home>/.ssh"
+  },
+  {
+    "check": "include",
+    "status": "ok",
+    "message": "<win>/.ssh/config incluye los hosts administrados"
+  },
+  {
+    "check": "default-pub",
+    "status": "ok",
+    "message": "está el .pub de la llave por defecto en <win>/.ssh"
+  }
+]
