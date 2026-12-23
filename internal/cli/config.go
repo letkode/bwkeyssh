@@ -48,7 +48,7 @@ func newConfigCmd(a *app) *cobra.Command {
 		&cobra.Command{
 			Use:     "path",
 			Short:   msg.T("config.shows_the_path_of_the"),
-			Example: "  " + name + " config path\n  " + name + " --config ./otra.toml config path",
+			Example: fmt.Sprintf(msg.T("config.s_config_path_s_config"), name, name),
 			Args:    noArgs,
 			RunE: func(_ *cobra.Command, _ []string) error {
 				path, err := a.configPath()

@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/profile"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 	"go.letkode.cl/bwkeyssh/internal/vault"
@@ -23,17 +24,16 @@ const flagRemoveHosts = "remove-hosts"
 func newProfileRmCmd(a *app) *cobra.Command {
 	var agreed bool
 	cmd := &cobra.Command{
-		Use:   "rm <nombre>",
-		Short: "Quita un perfil con sus hosts, sus .pub y sus datos en este equipo",
-		Long: "Borra del equipo lo que es de ese perfil: sus hosts, los .pub que escribió, su sesión guardada, su inicio\n" +
-			"de sesión de bw y su bloque en la configuración. Los demás perfiles quedan igual y Bitwarden no se toca.",
+		Use:     msg.T("profile_remove.rm_name"),
+		Short:   msg.T("profile_remove.removes_a_profile_with_its"),
+		Long:    msg.T("profile_remove.deletes_from_the_machine_what"),
 		Example: "  " + buildinfo.Name + " profile rm empresa-a",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return a.removeProfile(cmd.Context(), args[0], agreed)
 		},
 	}
-	cmd.Flags().BoolVar(&agreed, flagRemoveHosts, false, "borra sin preguntar")
+	cmd.Flags().BoolVar(&agreed, flagRemoveHosts, false, msg.T("profile_remove.deletes_without_asking"))
 	return cmd
 }
 
@@ -44,8 +44,8 @@ func (a *app) removeProfile(ctx context.Context, name string, agreed bool) error
 		return err
 	}
 	if name == config.DefaultProfile {
-		return &ui.UserError{Msg: config.DefaultProfile + " es la cuenta principal y no se quita sola",
-			Hint: "para quitar todo: " + buildinfo.Name + " uninstall", Code: ui.ExitError}
+		return &ui.UserError{Msg: fmt.Sprintf(msg.T("profile_remove.s_is_the_main_account"), config.DefaultProfile),
+			Hint: fmt.Sprintf(msg.T("profile_remove.to_remove_everything_s_uninstall"), buildinfo.Name), Code: ui.ExitError}
 	}
 	if !slices.Contains(l.Config.ProfileNames(), name) {
 		_, err := a.profileConfig(name) // the error that lists them
@@ -58,17 +58,17 @@ func (a *app) removeProfile(ctx context.Context, name string, agreed bool) error
 	if !agreed {
 		prompt := a.askPrompter()
 		if !prompt.Interactive() {
-			return ui.UsageError("repite con --"+flagRemoveHosts, "quitar el perfil %s borra sus hosts y sus datos: confírmalo", name)
+			return ui.UsageError(fmt.Sprintf(msg.T("profile_remove.repeat_with_s"), flagRemoveHosts), msg.T("profile_remove.removing_the_profile_s_deletes"), name)
 		}
 		ok, err := prompt.Confirm(ui.ConfirmQuestion{
-			Question:    ui.Question{Title: "¿Quitar el perfil " + name + " con sus hosts, sus .pub y su sesión en este equipo?", Flag: "--" + flagRemoveHosts},
+			Question:    ui.Question{Title: fmt.Sprintf(msg.T("profile_remove.remove_the_profile_s_with"), name), Flag: "--" + flagRemoveHosts},
 			Destructive: true,
 		})
 		if err != nil {
 			return err
 		}
 		if !ok {
-			_, _ = fmt.Fprintln(a.stdout, "No se quitó nada.")
+			_, _ = fmt.Fprintln(a.stdout, msg.T("profile_remove.nothing_was_removed"))
 			return nil
 		}
 	}
@@ -85,15 +85,15 @@ func (a *app) removeProfile(ctx context.Context, name string, agreed bool) error
 	s.removeProfileData(name)
 
 	if _, err := config.RemoveSection(l.Path, "profiles."+name, a.now()); err != nil {
-		s.fail("no se pudo quitar el perfil de la configuración: %v", err)
+		s.fail(msg.T("profile_remove.could_not_remove_the_profile"), err)
 	} else {
-		s.ok("perfil %s quitado de %s", name, l.Path)
+		s.ok(msg.T("profile_remove.profile_s_removed_from_s"), name, l.Path)
 	}
 	if l.Config.Profile.Default == name {
 		if _, err := config.SetKey(l.Path, "profile.default", config.DefaultProfile, a.now()); err != nil {
 			s.fail("%v", err)
 		} else {
-			s.ok("el perfil por defecto vuelve a ser %s", config.DefaultProfile)
+			s.ok(msg.T("profile_remove.the_default_profile_is_s"), config.DefaultProfile)
 		}
 	}
 	// Rewrite the Include: without other profiles it no longer needs theirs.
@@ -107,9 +107,9 @@ func (a *app) removeProfile(ctx context.Context, name string, agreed bool) error
 		}
 	}
 	if s.errors > 0 {
-		return &ui.UserError{Msg: fmt.Sprintf("quedaron %d paso(s) sin completar", s.errors), Code: ui.ExitError}
+		return &ui.UserError{Msg: fmt.Sprintf(msg.T("profile_remove.d_step_s_were_left"), s.errors), Code: ui.ExitError}
 	}
-	s.ok("la cuenta en Bitwarden no se tocó")
+	s.ok("%s", msg.T("profile_remove.the_account_in_bitwarden_was"))
 	return nil
 }
 
@@ -152,7 +152,7 @@ func (s *setupRun) removeProfileData(name string) {
 	if dir, err := s.plat.CacheDir(); err == nil {
 		cache := profileCacheDir(dir, name)
 		if err := (vault.FileStore{Dir: cache}).Clear(); err != nil {
-			s.fail("no se pudo borrar la sesión guardada: %v", err)
+			s.fail(msg.T("profile_remove.could_not_delete_the_saved"), err)
 		}
 		_ = os.Remove(cache)
 	}
@@ -161,8 +161,8 @@ func (s *setupRun) removeProfileData(name string) {
 		return
 	}
 	if err := os.RemoveAll(data); err != nil {
-		s.fail("no se pudieron borrar los datos de %s: %v", name, err)
+		s.fail(msg.T("profile_remove.could_not_delete_the_data"), name, err)
 		return
 	}
-	s.ok("sesión de bw del perfil borrada: %s", data)
+	s.ok(msg.T("profile_remove.bw_session_of_the_profile"), data)
 }

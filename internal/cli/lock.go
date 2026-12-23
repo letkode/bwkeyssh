@@ -49,7 +49,7 @@ func newLockCmd(a *app) *cobra.Command {
 					continue
 				}
 				if err != nil {
-					failed = errors.Join(failed, fmt.Errorf("perfil %s: %w", cfg.ActiveProfile, err))
+					failed = errors.Join(failed, fmt.Errorf(msg.T("lock.profile_s_w"), cfg.ActiveProfile, err))
 				}
 			}
 			if failed != nil {
