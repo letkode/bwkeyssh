@@ -79,7 +79,7 @@ func newApp(stdin io.Reader, stdout, stderr io.Writer) *app {
 }
 
 func (a *app) run(args []string) int {
-	a.initLanguage()
+	a.initLanguage(args)
 	root := newRootCmd(a)
 	root.SetArgs(args)
 	if err := root.Execute(); err != nil {
@@ -170,12 +170,32 @@ func usageTemplate() string {
 	return msg.T("root.usage_if_runnable_useline_end")
 }
 
-// initLanguage sets the language of every text: BWKEYSSH_LANG, then ui.language (its variable, then the configuration file), then the
-// system language, then English. It runs before the commands are built, so their help comes out translated. The
-// file is the usual one: --config is read later and does not change the language.
-func (a *app) initLanguage() {
+// configFromArgs is the file named by --config, read from the arguments before they are parsed: the language has to be
+// known before the commands (and their help) are built.
+func configFromArgs(args []string) string {
+	for i, arg := range args {
+		switch {
+		case arg == "--":
+			return ""
+		case arg == "--config" && i+1 < len(args):
+			return args[i+1]
+		case strings.HasPrefix(arg, "--config="):
+			return strings.TrimPrefix(arg, "--config=")
+		}
+	}
+	return ""
+}
+
+// initLanguage sets the language of every text: BWKEYSSH_LANG, then ui.language (its variable, then the configuration
+// file), then the system language, then English. It runs before the commands are built, so their help comes out
+// translated; the file is the one --config names, or the usual one.
+func (a *app) initLanguage(args []string) {
 	saved := ""
-	if path, err := a.configPath(); err == nil {
+	path, err := configFromArgs(args), error(nil)
+	if path == "" {
+		path, err = a.configPath()
+	}
+	if err == nil {
 		if s, err := userconfig.Load(path); err == nil {
 			saved = s.Language
 		}

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -141,4 +142,53 @@ func TestSetupAsksForTheLanguageOnlyWhenItCan(t *testing.T) {
 			t.Error("it asked although BWKEYSSH_LANG is set")
 		}
 	})
+}
+
+// Cancelling the language question (Ctrl+C) cancels setup: nothing else runs.
+func TestSetupStopsWhenTheLanguageQuestionIsCancelled(t *testing.T) {
+	w, f := setupWorld(t)
+	w.env["BWKEYSSH_LANG"] = ""
+	w.prompt = &scripted{interactive: true} // no answer for the question: the prompter fails like a cancelled one
+	code := w.run("setup")
+	if code == ui.ExitOK {
+		t.Fatalf("setup went on after the language question failed:\n%s%s", w.out.String(), w.errOut.String())
+	}
+	if len(f.calls) != 0 || strings.Contains(w.out.String(), "OK ") {
+		t.Errorf("setup ran steps after the cancellation: calls %v\n%s", f.calls, w.out.String())
+	}
+	if _, err := os.Stat(w.configFile()); err == nil {
+		t.Error("the configuration file was written")
+	}
+}
+
+// --config picks the file the language is read from, as it picks the one of everything else.
+func TestLanguageIsReadFromTheConfigFlagFile(t *testing.T) {
+	w := newWorld(t)
+	w.env = map[string]string{}
+	other := filepath.Join(t.TempDir(), "other.toml")
+	if err := os.WriteFile(other, []byte("[ui]\nlanguage = \"es\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"--config", other, "host", "list"}, {"--config=" + other, "host", "list"}} {
+		if code := w.run(args...); code != ui.ExitOK || !strings.Contains(w.out.String(), "No hay hosts administrados") {
+			t.Errorf("%v: exit %d:\n%s%s", args, code, w.out.String(), w.errOut.String())
+		}
+	}
+	// The usual file is still the one without the flag.
+	w.writeConfig("[ui]\nlanguage = \"en\"\n")
+	if code := w.run("host", "list"); code != ui.ExitOK || !strings.Contains(w.out.String(), "There are no managed hosts") {
+		t.Errorf("exit %d:\n%s", code, w.out.String())
+	}
+}
+
+func TestConfigSetWithTheConfigFlagIsReadBack(t *testing.T) {
+	w := newWorld(t)
+	w.env = map[string]string{}
+	other := filepath.Join(t.TempDir(), "other.toml")
+	if code := w.run("--config", other, "config", "set", "ui.language", "es"); code != ui.ExitOK {
+		t.Fatalf("exit %d:\n%s%s", code, w.out.String(), w.errOut.String())
+	}
+	if code := w.run("--config", other, "host", "list"); code != ui.ExitOK || !strings.Contains(w.out.String(), "No hay hosts administrados") {
+		t.Errorf("the saved language is not used: exit %d:\n%s", code, w.out.String())
+	}
 }
