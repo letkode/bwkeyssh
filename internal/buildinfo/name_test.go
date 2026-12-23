@@ -23,7 +23,7 @@ func TestNoHardcodedName(t *testing.T) {
 		"cmd/" + Name + "/",
 		".github/workflows/",
 	}
-	skipDirs := map[string]bool{".git": true, "bin": true, "dist": true, ".superpowers": true}
+	skipDirs := map[string]bool{".git": true, ".idea": true, "bin": true, "dist": true, ".superpowers": true}
 
 	var offenders []string
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {

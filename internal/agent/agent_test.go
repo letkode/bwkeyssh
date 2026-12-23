@@ -13,9 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"go.letkode.cl/bwkeyssh/internal/platform"
 	sshagent "golang.org/x/crypto/ssh/agent"
-
-	"github.com/letkode/bwkeyssh/internal/platform"
 )
 
 func TestCandidates(t *testing.T) {

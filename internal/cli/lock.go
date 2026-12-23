@@ -5,10 +5,9 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
-
-	"github.com/letkode/bwkeyssh/internal/buildinfo"
-	"github.com/letkode/bwkeyssh/internal/config"
-	"github.com/letkode/bwkeyssh/internal/vault"
+	"go.letkode.cl/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/vault"
 )
 
 func newLockCmd(a *app) *cobra.Command {

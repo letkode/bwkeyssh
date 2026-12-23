@@ -12,10 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"go.letkode.cl/bwkeyssh/internal/platform"
 	"golang.org/x/crypto/ssh"
 	sshagent "golang.org/x/crypto/ssh/agent"
-
-	"github.com/letkode/bwkeyssh/internal/platform"
 )
 
 // WindowsPipe is where the agent listens on Windows. Bitwarden takes it when

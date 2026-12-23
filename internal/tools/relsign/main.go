@@ -14,7 +14,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/letkode/bwkeyssh/internal/update"
+	"go.letkode.cl/bwkeyssh/internal/update"
 )
 
 const (

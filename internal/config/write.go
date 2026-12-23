@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/letkode/bwkeyssh/internal/fileutil"
+	"go.letkode.cl/bwkeyssh/internal/fileutil"
 )
 
 var (

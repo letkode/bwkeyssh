@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/letkode/bwkeyssh/internal/platform"
-	"github.com/letkode/bwkeyssh/internal/ui"
+	"go.letkode.cl/bwkeyssh/internal/platform"
+	"go.letkode.cl/bwkeyssh/internal/ui"
 )
 
 func TestBridgeAndRelayAreForTheirPlatform(t *testing.T) {

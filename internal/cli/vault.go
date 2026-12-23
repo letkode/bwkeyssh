@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/letkode/bwkeyssh/internal/config"
-	"github.com/letkode/bwkeyssh/internal/platform"
-	"github.com/letkode/bwkeyssh/internal/ui"
-	"github.com/letkode/bwkeyssh/internal/vault"
+	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/platform"
+	"go.letkode.cl/bwkeyssh/internal/ui"
+	"go.letkode.cl/bwkeyssh/internal/vault"
 )
 
 // syncMode says what a command does when sync fails.

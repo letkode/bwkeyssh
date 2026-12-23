@@ -10,11 +10,10 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
-
-	"github.com/letkode/bwkeyssh/internal/buildinfo"
-	"github.com/letkode/bwkeyssh/internal/platform"
-	"github.com/letkode/bwkeyssh/internal/ui"
-	"github.com/letkode/bwkeyssh/internal/update"
+	"go.letkode.cl/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/platform"
+	"go.letkode.cl/bwkeyssh/internal/ui"
+	"go.letkode.cl/bwkeyssh/internal/update"
 )
 
 // assetName is the release file of an operating system on this processor.

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/letkode/bwkeyssh/internal/ui"
+	"go.letkode.cl/bwkeyssh/internal/ui"
 )
 
 func gone(path string) bool {

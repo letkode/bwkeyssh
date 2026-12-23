@@ -6,12 +6,11 @@ import (
 	"slices"
 	"strings"
 
+	"go.letkode.cl/bwkeyssh/internal/agent"
+	"go.letkode.cl/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/sshconfig"
 	"golang.org/x/crypto/ssh"
-
-	"github.com/letkode/bwkeyssh/internal/agent"
-	"github.com/letkode/bwkeyssh/internal/buildinfo"
-	"github.com/letkode/bwkeyssh/internal/config"
-	"github.com/letkode/bwkeyssh/internal/sshconfig"
 )
 
 // profileSSHDir is where the .pub files of a profile live inside an .ssh

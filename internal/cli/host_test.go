@@ -7,12 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	"go.letkode.cl/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/keys"
+	"go.letkode.cl/bwkeyssh/internal/platform"
+	"go.letkode.cl/bwkeyssh/internal/ui"
 	"golang.org/x/crypto/ssh"
-
-	"github.com/letkode/bwkeyssh/internal/buildinfo"
-	"github.com/letkode/bwkeyssh/internal/keys"
-	"github.com/letkode/bwkeyssh/internal/platform"
-	"github.com/letkode/bwkeyssh/internal/ui"
 )
 
 // named puts the command name in a text written with the NAME placeholder.

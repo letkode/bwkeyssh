@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/letkode/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 )
 
 // nodeOptions is the fix for bw failing intermittently under WSL (ETIMEDOUT,

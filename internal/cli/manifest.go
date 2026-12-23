@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/letkode/bwkeyssh/internal/fileutil"
+	"go.letkode.cl/bwkeyssh/internal/fileutil"
 )
 
 // pubManifest lists the .pub files this tool wrote, one path per line, so

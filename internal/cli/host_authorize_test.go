@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/letkode/bwkeyssh/internal/ui"
+	"go.letkode.cl/bwkeyssh/internal/ui"
 )
 
 // sshCall is what the fake ssh saw.

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/letkode/bwkeyssh/internal/agent"
+	"go.letkode.cl/bwkeyssh/internal/agent"
 )
 
 // runCommand runs a system program and returns its standard output, which is

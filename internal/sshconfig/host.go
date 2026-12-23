@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/letkode/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 )
 
 // Host is one Host section of the hosts file.

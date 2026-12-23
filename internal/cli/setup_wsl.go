@@ -9,11 +9,11 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/letkode/bwkeyssh/internal/buildinfo"
-	"github.com/letkode/bwkeyssh/internal/fileutil"
-	"github.com/letkode/bwkeyssh/internal/profile"
-	"github.com/letkode/bwkeyssh/internal/ui"
-	"github.com/letkode/bwkeyssh/internal/update"
+	"go.letkode.cl/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/fileutil"
+	"go.letkode.cl/bwkeyssh/internal/profile"
+	"go.letkode.cl/bwkeyssh/internal/ui"
+	"go.letkode.cl/bwkeyssh/internal/update"
 )
 
 // bridgeMode is how the WSL bridge ended up being started.

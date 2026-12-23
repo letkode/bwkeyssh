@@ -6,13 +6,12 @@ import (
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
+	"go.letkode.cl/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/keys"
+	"go.letkode.cl/bwkeyssh/internal/ui"
+	"go.letkode.cl/bwkeyssh/internal/vault"
 	"golang.org/x/crypto/ssh"
-
-	"github.com/letkode/bwkeyssh/internal/buildinfo"
-	"github.com/letkode/bwkeyssh/internal/config"
-	"github.com/letkode/bwkeyssh/internal/keys"
-	"github.com/letkode/bwkeyssh/internal/ui"
-	"github.com/letkode/bwkeyssh/internal/vault"
 )
 
 func newKeysCmd(a *app) *cobra.Command {

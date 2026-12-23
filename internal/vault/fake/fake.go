@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/letkode/bwkeyssh/internal/vault"
+	"go.letkode.cl/bwkeyssh/internal/vault"
 )
 
 // Vault keeps its items in memory and records what was called. Items on the

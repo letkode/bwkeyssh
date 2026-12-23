@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/letkode/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 )
 
 // DefaultProfile is the account described by [bitwarden]: the one that
