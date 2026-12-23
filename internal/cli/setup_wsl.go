@@ -13,7 +13,7 @@ import (
 	"go.letkode.cl/bwkeyssh/internal/fileutil"
 	"go.letkode.cl/bwkeyssh/internal/profile"
 	"go.letkode.cl/bwkeyssh/internal/ui"
-	kit "go.letkode.cl/cli-kit/update"
+	"go.letkode.cl/bwkeyssh/internal/update"
 )
 
 // bridgeMode is how the WSL bridge ended up being started.
@@ -323,7 +323,7 @@ func (s *setupRun) installWindowsBinary(dest string) error {
 	if got != want {
 		return fmt.Errorf("%s es la versión %s y este programa es la %s: usa el ejecutable del mismo release", source, got, want)
 	}
-	if err := kit.Replace(dest, staged); err != nil {
+	if err := update.Replace(dest, staged); err != nil {
 		return fmt.Errorf("no se pudo instalar %s: %w", dest, err)
 	}
 	s.updated = true
