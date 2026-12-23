@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/charmbracelet/huh"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"golang.org/x/term"
 )
 
@@ -73,9 +74,9 @@ type NoInput struct {
 // MissingError is the usage error returned when a question cannot be asked.
 func MissingError(q Question) error {
 	if q.Flag == "" {
-		return UsageError("ejecuta el comando en una terminal", "falta un dato obligatorio: %s", q.Title)
+		return UsageError(msg.T("prompt.run_the_command_in_a"), msg.T("prompt.a_required_value_is_missing"), q.Title)
 	}
-	return UsageError(fmt.Sprintf("indícalo con %s", q.Flag), "falta un dato obligatorio: %s", q.Title)
+	return UsageError(fmt.Sprintf(msg.T("prompt.give_it_with_s"), q.Flag), msg.T("prompt.a_required_value_is_missing"), q.Title)
 }
 
 func (NoInput) Interactive() bool                   { return false }
@@ -113,7 +114,7 @@ func (t *terminal) run(field huh.Field) error {
 		WithShowHelp(false).
 		Run()
 	if errors.Is(err, huh.ErrUserAborted) {
-		return &UserError{Msg: "operación cancelada", Code: ExitError}
+		return &UserError{Msg: msg.T("prompt.operation_cancelled"), Code: ExitError}
 	}
 	if err != nil {
 		return fmt.Errorf("prompt %q: %w", field.GetKey(), err)
@@ -153,7 +154,7 @@ func (t *terminal) Confirm(q ConfirmQuestion) (bool, error) {
 		return true, nil
 	}
 	value := q.Default
-	field := huh.NewConfirm().Title(q.Title).Affirmative("Sí").Negative("No").Value(&value)
+	field := huh.NewConfirm().Title(q.Title).Affirmative(msg.T("ui.yes")).Negative("No").Value(&value)
 	if err := t.run(field); err != nil {
 		return false, err
 	}
@@ -162,7 +163,7 @@ func (t *terminal) Confirm(q ConfirmQuestion) (bool, error) {
 
 func (t *terminal) Select(q Question, options []Option) (string, error) {
 	if len(options) == 0 {
-		return "", &UserError{Msg: fmt.Sprintf("no hay opciones para: %s", q.Title)}
+		return "", &UserError{Msg: fmt.Sprintf(msg.T("prompt.there_are_no_options_for"), q.Title)}
 	}
 	opts := make([]huh.Option[string], len(options))
 	for i, o := range options {

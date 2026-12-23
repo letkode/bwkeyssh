@@ -12,6 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/platform"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 	"go.letkode.cl/bwkeyssh/internal/update"
@@ -59,7 +60,7 @@ func newReleaseClient(key ed25519.PublicKey, token string) kit.Client {
 // downloadWindowsBinary gets the Windows executable of this same release.
 func (s *setupRun) downloadWindowsBinary(dest string) error {
 	if !kit.IsRelease(buildinfo.Version) {
-		return errors.New("este programa no es de un release")
+		return errors.New(msg.T("update.this_program_is_not_from"))
 	}
 	client, err := s.releaseClient()
 	if err != nil {
@@ -76,11 +77,9 @@ func newUpdateCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	var check, force bool
 	cmd := &cobra.Command{
-		Use:   "update",
-		Short: "Actualiza este programa a la última versión publicada",
-		Long: "Descarga la última versión de https://github.com/" + buildinfo.Repo + ", comprueba su firma y su checksum y\n" +
-			"reemplaza este programa. En WSL actualiza también el ejecutable de Windows y reinicia el puente.\n" +
-			"Sin una firma válida no instala nada.",
+		Use:     "update",
+		Short:   msg.T("update.updates_this_program_to_the"),
+		Long:    fmt.Sprintf(msg.T("update.downloads_the_latest_version_from"), buildinfo.Repo),
 		Example: "  " + name + " update --check\n  " + name + " update",
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -91,20 +90,20 @@ func newUpdateCmd(a *app) *cobra.Command {
 			return a.runUpdate(ctx, check, force)
 		},
 	}
-	cmd.Flags().BoolVar(&check, "check", false, "solo dice si hay una versión nueva")
-	cmd.Flags().BoolVar(&force, "force", false, "instala la última versión aunque no sea más nueva")
+	cmd.Flags().BoolVar(&check, "check", false, msg.T("update.only_says_whether_there_is"))
+	cmd.Flags().BoolVar(&force, "force", false, msg.T("update.installs_the_latest_version_even"))
 	return cmd
 }
 
 func updateError(err error) error {
-	hint := "inténtalo más tarde o descarga el programa desde https://github.com/" + buildinfo.Repo + "/releases"
+	hint := fmt.Sprintf(msg.T("update.try_again_later_or_download"), buildinfo.Repo)
 	switch {
 	case errors.Is(err, kit.ErrNoPublicKey):
-		return &ui.UserError{Msg: "este programa no trae la clave para verificar versiones", Hint: hint, Code: ui.ExitError, Err: err}
+		return &ui.UserError{Msg: msg.T("update.this_program_does_not_carry"), Hint: hint, Code: ui.ExitError, Err: err}
 	case errors.Is(err, kit.ErrUnsigned):
-		return &ui.UserError{Msg: "la versión publicada no está firmada: no se instala", Hint: hint, Code: ui.ExitError, Err: err}
+		return &ui.UserError{Msg: msg.T("update.the_published_version_is_not"), Hint: hint, Code: ui.ExitError, Err: err}
 	}
-	return &ui.UserError{Msg: fmt.Sprintf("no se pudo actualizar: %v", err), Hint: hint, Code: ui.ExitError, Err: err}
+	return &ui.UserError{Msg: fmt.Sprintf(msg.T("update.could_not_update_v"), err), Hint: hint, Code: ui.ExitError, Err: err}
 }
 
 func (a *app) runUpdate(ctx context.Context, check, force bool) error {
@@ -119,15 +118,15 @@ func (a *app) runUpdate(ctx context.Context, check, force bool) error {
 	current := buildinfo.Version
 	if !force {
 		if !kit.IsRelease(current) {
-			return &ui.UserError{Msg: fmt.Sprintf("este programa es una compilación de desarrollo (%s)", current), Hint: "usa --force para instalar la " + release.Version, Code: ui.ExitError}
+			return &ui.UserError{Msg: fmt.Sprintf(msg.T("update.this_program_is_a_development"), current), Hint: fmt.Sprintf(msg.T("update.use_force_to_install_s"), release.Version), Code: ui.ExitError}
 		}
 		if !kit.Newer(release.Version, current) {
-			_, err = fmt.Fprintf(a.stdout, "Ya tienes la última versión (%s).\n", current)
+			_, err = fmt.Fprintf(a.stdout, msg.T("update.you_already_have_the_latest"), current)
 			return err
 		}
 	}
 	if check {
-		_, err = fmt.Fprintf(a.stdout, "Hay una versión nueva: %s (tienes %s). Instálala con: %s update\n", release.Version, current, buildinfo.Name)
+		_, err = fmt.Fprintf(a.stdout, msg.T("update.a_new_version_is_available"), release.Version, current, buildinfo.Name)
 		return err
 	}
 
@@ -169,9 +168,9 @@ func (a *app) runUpdate(ctx context.Context, check, force bool) error {
 	}
 	if plat.Kind() == platform.WSL && fileExists(userUnitPath(plat.HomeDir(), unitName())) {
 		if _, err := a.runCommand(ctx, "systemctl", "--user", "restart", unitName()); err != nil {
-			_, _ = fmt.Fprintf(a.stderr, "AVISO: no se pudo reiniciar el puente: %v\n", err)
+			_, _ = fmt.Fprintf(a.stderr, msg.T("update.warning_could_not_restart_the"), err)
 		}
 	}
-	_, err = fmt.Fprintf(a.stdout, "Actualizado de %s a %s.\n", current, release.Version)
+	_, err = fmt.Fprintf(a.stdout, msg.T("update.updated_from_s_to_s"), current, release.Version)
 	return err
 }

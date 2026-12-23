@@ -15,6 +15,7 @@ import (
 	"go.letkode.cl/bwkeyssh/internal/agent"
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/platform"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 	"go.letkode.cl/bwkeyssh/internal/update"
@@ -93,11 +94,9 @@ func (a *app) run(args []string) int {
 func newRootCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	root := &cobra.Command{
-		Use:   name,
-		Short: "Llaves SSH en Bitwarden, sin llaves privadas en el disco",
-		Long: name + " usa Bitwarden como gestor y agente de llaves SSH en Windows, WSL, Linux y macOS.\n" +
-			"Las llaves privadas viven solo en Bitwarden; " + name + " prepara el equipo, migra llaves,\n" +
-			"genera los .pub y administra la configuración SSH.",
+		Use:           name,
+		Short:         msg.T("root.ssh_keys_in_bitwarden_with"),
+		Long:          fmt.Sprintf(msg.T("root.s_uses_bitwarden_as_the"), name, name),
 		Example:       "  " + name + " version\n  " + name + " config show --json",
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -111,12 +110,12 @@ func newRootCmd(a *app) *cobra.Command {
 	root.SetErr(a.stderr)
 
 	pf := root.PersistentFlags()
-	pf.StringVar(&a.opts.ConfigPath, "config", "", "ruta del archivo de configuración")
-	pf.StringVar(&a.opts.Profile, "profile", "", "perfil (cuenta de Bitwarden) a usar")
-	pf.BoolVar(&a.opts.NoInput, "no-input", false, "nunca pregunta; falla si falta un dato")
-	pf.BoolVar(&a.opts.JSON, "json", false, "salida en JSON (en los comandos que lo admiten)")
-	pf.BoolVarP(&a.opts.Verbose, "verbose", "v", false, "muestra más detalle")
-	pf.BoolVarP(&a.opts.Yes, "yes", "y", false, "asume \"sí\" en confirmaciones no destructivas")
+	pf.StringVar(&a.opts.ConfigPath, "config", "", msg.T("root.path_of_the_configuration_file"))
+	pf.StringVar(&a.opts.Profile, "profile", "", msg.T("root.profile_bitwarden_account_to_use"))
+	pf.BoolVar(&a.opts.NoInput, "no-input", false, msg.T("root.never_asks_fails_if_something"))
+	pf.BoolVar(&a.opts.JSON, "json", false, msg.T("root.json_output_in_the_commands"))
+	pf.BoolVarP(&a.opts.Verbose, "verbose", "v", false, msg.T("root.shows_more_detail"))
+	pf.BoolVarP(&a.opts.Yes, "yes", "y", false, msg.T("root.assumes_yes_in_non_destructive"))
 
 	localize(root)
 	root.AddCommand(newVersionCmd(a), newConfigCmd(a), newKeysCmd(a), newProfileCmd(a), newHostCmd(a), newConnectCmd(a), newSetupCmd(a), newDoctorCmd(a), newUninstallCmd(a), newUpdateCmd(a), newBridgeCmd(a), newRelayCmd(a), newLockCmd(a))
@@ -132,11 +131,11 @@ func noArgs(cmd *cobra.Command, args []string) error {
 	if cmd.HasSubCommands() {
 		return ui.UsageError(helpHint(cmd), "comando desconocido %q", args[0])
 	}
-	return ui.UsageError(helpHint(cmd), "%s no recibe argumentos (recibió %q)", cmd.CommandPath(), args[0])
+	return ui.UsageError(helpHint(cmd), msg.T("root.s_takes_no_arguments_got"), cmd.CommandPath(), args[0])
 }
 
 func helpHint(cmd *cobra.Command) string {
-	return fmt.Sprintf("ejecuta %s --help", cmd.CommandPath())
+	return fmt.Sprintf(msg.T("root.run_s_help"), cmd.CommandPath())
 }
 
 // localize translates cobra's built-in help texts and turns flag parsing
@@ -145,12 +144,12 @@ func localize(root *cobra.Command) {
 	cobra.AddTemplateFunc("useLine", func(c *cobra.Command) string {
 		return strings.Replace(c.UseLine(), "[flags]", "[opciones]", 1)
 	})
-	root.SetUsageTemplate(usageTemplate)
-	root.PersistentFlags().BoolP("help", "h", false, "muestra la ayuda")
+	root.SetUsageTemplate(usageTemplate())
+	root.PersistentFlags().BoolP("help", "h", false, msg.T("root.shows_the_help"))
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.SetHelpCommand(&cobra.Command{
 		Use:    "help [comando]",
-		Short:  "Muestra la ayuda de un comando",
+		Short:  msg.T("root.shows_the_help_of_a"),
 		Hidden: true,
 		RunE: func(c *cobra.Command, args []string) error {
 			target, _, err := c.Root().Find(args)
@@ -161,28 +160,10 @@ func localize(root *cobra.Command) {
 		},
 	})
 	root.SetFlagErrorFunc(func(c *cobra.Command, err error) error {
-		return ui.UsageError(helpHint(c), "opción inválida: %v", err)
+		return ui.UsageError(helpHint(c), msg.T("root.invalid_option_v"), err)
 	})
 }
 
-const usageTemplate = `Uso:{{if .Runnable}}
-  {{useLine .}}{{end}}{{if .HasAvailableSubCommands}}
-  {{.CommandPath}} [comando]{{end}}{{if gt (len .Aliases) 0}}
-
-Alias:
-  {{.NameAndAliases}}{{end}}{{if .HasExample}}
-
-Ejemplos:
-{{.Example}}{{end}}{{if .HasAvailableSubCommands}}
-
-Comandos:{{range .Commands}}{{if .IsAvailableCommand}}
-  {{rpad .Name .NamePadding }} {{.Short}}{{end}}{{end}}{{end}}{{if .HasAvailableLocalFlags}}
-
-Opciones:
-{{.LocalFlags.FlagUsages | trimTrailingWhitespaces}}{{end}}{{if .HasAvailableInheritedFlags}}
-
-Opciones globales:
-{{.InheritedFlags.FlagUsages | trimTrailingWhitespaces}}{{end}}{{if .HasAvailableSubCommands}}
-
-Usa "{{.CommandPath}} [comando] --help" para más información sobre un comando.{{end}}
-`
+func usageTemplate() string {
+	return msg.T("root.usage_if_runnable_useline_end")
+}
