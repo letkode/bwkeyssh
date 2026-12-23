@@ -13,6 +13,7 @@ import (
 	"go.letkode.cl/bwkeyssh/internal/agent"
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/platform"
 	"go.letkode.cl/bwkeyssh/internal/profile"
 	"go.letkode.cl/bwkeyssh/internal/ui"
@@ -28,13 +29,9 @@ func newUninstallCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	var opts uninstallOptions
 	cmd := &cobra.Command{
-		Use:   "uninstall",
-		Short: "Quita lo que instaló setup",
-		Long: "Detiene y elimina el puente y su socket, quita los bloques marcados de los perfiles y de ~/.ssh/config (con\n" +
-			"respaldo .bak-<fecha>) y borra el ejecutable de Windows. Pregunta antes de borrar los hosts administrados\n" +
-			"(sin terminal los conserva, salvo --remove-hosts). No toca Bitwarden, ni este programa, ni su configuración.\n" +
-			"Con --purge borra además los .pub que escribió, la sesión guardada y el inicio de sesión de bw de los perfiles.\n" +
-			"Con --profile <nombre> quita solo lo de ese perfil, igual que profile rm.",
+		Use:     "uninstall",
+		Short:   msg.T("uninstall.removes_what_setup_installed"),
+		Long:    msg.T("uninstall.stops_and_removes_the_bridge"),
 		Example: "  " + name + " uninstall\n  " + name + " uninstall --purge --remove-hosts",
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -63,13 +60,13 @@ func newUninstallCmd(a *app) *cobra.Command {
 			}
 			s.uninstall(opts)
 			if s.errors > 0 {
-				return &ui.UserError{Msg: fmt.Sprintf("quedaron %d paso(s) sin completar", s.errors), Code: ui.ExitError}
+				return &ui.UserError{Msg: fmt.Sprintf(msg.T("uninstall.d_step_s_were_left"), s.errors), Code: ui.ExitError}
 			}
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&opts.purge, "purge", false, "borra también los .pub escritos y la sesión guardada")
-	cmd.Flags().BoolVar(&opts.removeHosts, "remove-hosts", false, "borra los hosts administrados sin preguntar")
+	cmd.Flags().BoolVar(&opts.purge, "purge", false, msg.T("uninstall.also_deletes_the_written_pub"))
+	cmd.Flags().BoolVar(&opts.removeHosts, "remove-hosts", false, msg.T("uninstall.deletes_the_managed_hosts_without"))
 	return cmd
 }
 
@@ -102,10 +99,9 @@ func (s *setupRun) uninstall(opts uninstallOptions) {
 		s.purge()
 	}
 	if s.plat.Kind() == platform.WSL && fileExists(userUnitPath(s.plat.HomeDir(), legacyUnit)) {
-		s.ok("la versión anterior sigue en disco; para volver a ella: restaura los respaldos .bak-<fecha> y ejecuta\n"+
-			"       systemctl --user enable --now %s", legacyUnit)
+		s.ok(msg.T("uninstall.the_previous_version_is_still"), legacyUnit)
 	}
-	s.ok("Bitwarden, este programa y su configuración no se tocaron")
+	s.ok("%s", msg.T("uninstall.bitwarden_this_program_and_its"))
 }
 
 func (s *setupRun) removeService() {
@@ -114,7 +110,7 @@ func (s *setupRun) removeService() {
 		return
 	}
 	if _, err := s.runCommand(s.ctx, "systemctl", "--user", "disable", "--now", unitName()); err != nil {
-		s.fail("no se pudo detener %s: %v", unitName(), err)
+		s.fail(msg.T("uninstall.could_not_stop_s_v"), unitName(), err)
 		return
 	}
 	if err := os.Remove(path); err != nil {
@@ -122,7 +118,7 @@ func (s *setupRun) removeService() {
 		return
 	}
 	_, _ = s.runCommand(s.ctx, "systemctl", "--user", "daemon-reload")
-	s.ok("servicio del puente eliminado: %s", unitName())
+	s.ok(msg.T("uninstall.bridge_service_removed_s"), unitName())
 }
 
 // removeSocket deletes the bridge socket, only if it is a socket.
@@ -144,7 +140,7 @@ func (s *setupRun) removeBlock(ed profile.Editor, path string) {
 	case err != nil:
 		s.fail("%v", err)
 	case removed:
-		s.ok("bloque quitado de %s", path)
+		s.ok(msg.T("uninstall.block_removed_from_s"), path)
 	}
 }
 
@@ -178,13 +174,13 @@ func (s *setupRun) removeHostFiles(targets []sshTarget, agreed bool) {
 	}
 	if prompt := s.askPrompter(); !agreed && prompt.Interactive() {
 		answer, err := prompt.Confirm(ui.ConfirmQuestion{
-			Question:    ui.Question{Title: "¿Borrar también tus hosts administrados (" + strings.Join(present, ", ") + ")?", Flag: "--remove-hosts"},
+			Question:    ui.Question{Title: fmt.Sprintf(msg.T("uninstall.also_delete_your_managed_hosts"), strings.Join(present, ", ")), Flag: "--remove-hosts"},
 			Destructive: true,
 		})
 		agreed = err == nil && answer
 	}
 	if !agreed {
-		s.ok("hosts conservados (ya no se incluyen): %s", strings.Join(present, ", "))
+		s.ok(msg.T("uninstall.hosts_kept_they_are_no"), strings.Join(present, ", "))
 		return
 	}
 	for _, path := range present {
@@ -200,7 +196,7 @@ func (s *setupRun) removeHostFiles(targets []sshTarget, agreed bool) {
 func (s *setupRun) removeWindowsBinary() {
 	winHome, err := s.plat.WindowsHome(s.ctx)
 	if err != nil {
-		s.fail("no se pudo detectar la carpeta de Windows: %v", err)
+		s.fail(msg.T("uninstall.could_not_detect_the_windows"), err)
 		return
 	}
 	path := windowsBinary(winHome)
@@ -208,13 +204,13 @@ func (s *setupRun) removeWindowsBinary() {
 	case errors.Is(err, fs.ErrNotExist):
 		return
 	case err != nil:
-		s.fail("no se pudo borrar %s (¿en uso?): %v", path, err)
+		s.fail(msg.T("uninstall.could_not_delete_s_in"), path, err)
 		return
 	}
 	// The folders go only if empty.
 	_ = os.Remove(filepath.Dir(path))
 	_ = os.Remove(filepath.Dir(filepath.Dir(path)))
-	s.ok("ejecutable de Windows borrado: %s", path)
+	s.ok(msg.T("uninstall.windows_executable_deleted_s"), path)
 }
 
 func (s *setupRun) purge() {
@@ -237,12 +233,12 @@ func (s *setupRun) purge() {
 	if manifest, err := s.pubManifestPath(); err == nil && s.errors == 0 {
 		_ = os.Remove(manifest)
 	}
-	s.ok("%d archivo(s) .pub borrados", removed)
+	s.ok(msg.T("uninstall.d_pub_file_s_deleted"), removed)
 	if dir, err := s.plat.CacheDir(); err == nil {
 		if err := (vault.FileStore{Dir: dir}).Clear(); err != nil {
-			s.fail("no se pudo borrar la sesión guardada: %v", err)
+			s.fail(msg.T("uninstall.could_not_delete_the_saved"), err)
 		} else {
-			s.ok("sesión guardada borrada")
+			s.ok("%s", msg.T("uninstall.saved_session_deleted"))
 		}
 	}
 	for _, name := range s.cfg.ProfileNames()[1:] {

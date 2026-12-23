@@ -11,6 +11,7 @@ import (
 	"go.letkode.cl/bwkeyssh/internal/agent"
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/platform"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 )
@@ -18,13 +19,9 @@ import (
 func newConnectCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	return &cobra.Command{
-		Use:   "connect [-i llave] destino [opciones de ssh...]",
-		Short: "Conecta por ssh usando una llave de Bitwarden",
-		Long: "Ejecuta ssh -i ~/.ssh/<llave>.pub -o IdentitiesOnly=yes con el resto de los argumentos tal cual, así ssh solo\n" +
-			"ofrece esa llave del agente (evita «Too many authentication failures»). Sin -i usa la llave del host si el\n" +
-			"destino es uno creado con «host add», y si no la llave por defecto (keys.default_key). -i recibe solo el nombre de la llave, sin ruta ni .pub, y puede ir en cualquier posición\n" +
-			"hasta un «--». El código de salida es el de ssh.\n\n" +
-			"Si el .pub no existe, créalo con: " + name + " keys pub <llave>.",
+		Use:   msg.T("connect.connect_i_key_destination_ssh"),
+		Short: msg.T("connect.connects_with_ssh_using_a"),
+		Long:  fmt.Sprintf(msg.T("connect.runs_ssh_i_ssh_key"), name),
 		Example: "  " + name + " connect deploy@servidor.ejemplo.com\n" +
 			"  " + name + " connect -i produccion ubuntu@prod.ejemplo.com -p 2222\n" +
 			"  " + name + " connect mi-servidor -L 8080:localhost:80",
@@ -76,7 +73,7 @@ func newConnectCmd(a *app) *cobra.Command {
 				keyName = cfg.Keys.DefaultKey
 			}
 			if !validKeyName(keyName) {
-				return ui.UsageError("indica solo el nombre de la llave, sin ruta", "nombre de llave no válido: %q", keyName)
+				return ui.UsageError(msg.T("connect.give_only_the_name_of"), msg.T("connect.invalid_key_name_q"), keyName)
 			}
 			pub := local.pubPath(keyName)
 			if identity != "" {
@@ -84,8 +81,8 @@ func newConnectCmd(a *app) *cobra.Command {
 			}
 			if _, err := os.Stat(pub); err != nil {
 				return &ui.UserError{
-					Msg:  fmt.Sprintf("falta %s", pub),
-					Hint: fmt.Sprintf("créalo con: %s keys pub %s%s", buildinfo.Name, keyName, profileFlag(local.profile)),
+					Msg:  fmt.Sprintf(msg.T("connect.s_is_missing"), pub),
+					Hint: fmt.Sprintf(msg.T("connect.create_it_with_s_keys"), buildinfo.Name, keyName, profileFlag(local.profile)),
 					Code: ui.ExitError, Err: err,
 				}
 			}
@@ -93,9 +90,9 @@ func newConnectCmd(a *app) *cobra.Command {
 			code, err := a.runSSH(cmd.Context(), append([]string{"-i", pub, "-o", "IdentitiesOnly=yes"}, sshArgs...))
 			switch {
 			case errors.Is(err, errSSHNotFound):
-				return &ui.UserError{Msg: "no se encontró el cliente ssh", Hint: "instala OpenSSH y comprueba que esté en el PATH", Code: ui.ExitError, Err: err}
+				return &ui.UserError{Msg: msg.T("connect.the_ssh_client_was_not"), Hint: msg.T("connect.install_openssh_and_check_that"), Code: ui.ExitError, Err: err}
 			case err != nil:
-				return &ui.UserError{Msg: "no se pudo ejecutar ssh", Code: ui.ExitError, Err: err}
+				return &ui.UserError{Msg: msg.T("connect.could_not_run_ssh"), Code: ui.ExitError, Err: err}
 			case code != 0:
 				return &ui.SilentExit{Code: code}
 			}
@@ -115,8 +112,7 @@ func (a *app) warnIfNotOffered(ctx context.Context, cfg config.Config, plat plat
 	if r.Status == agent.NoAgent || agentOffers(r, pub) {
 		return
 	}
-	_, _ = fmt.Fprintf(a.stderr, "AVISO: el agente no ofrece la llave %s. Es del perfil %s: activa y desbloquea esa cuenta\n"+
-		"       en la app de Bitwarden (la app solo sirve las llaves de la cuenta activa).\n", keyName, profile)
+	_, _ = fmt.Fprintf(a.stderr, msg.T("connect.warning_the_agent_does_not"), keyName, profile)
 }
 
 // sshValueOptions are the ssh options that take a value.
@@ -167,10 +163,10 @@ func (a *app) takeGlobalFlags(cmd *cobra.Command, args []string) (rest []string,
 			n = 2
 		}
 		if i+n > len(args) {
-			return nil, false, ui.UsageError(helpHint(cmd), "la opción %s necesita un valor", arg)
+			return nil, false, ui.UsageError(helpHint(cmd), msg.T("connect.the_option_s_needs_a"), arg)
 		}
 		if err := global.Parse(args[i : i+n]); err != nil {
-			return nil, false, ui.UsageError(helpHint(cmd), "opción inválida: %v", err)
+			return nil, false, ui.UsageError(helpHint(cmd), msg.T("connect.invalid_option_v"), err)
 		}
 		i += n
 	}
@@ -193,16 +189,16 @@ func splitConnectArgs(args []string) (keyName string, sshArgs []string, err erro
 			continue
 		}
 		if i+1 >= len(args) {
-			return "", nil, ui.UsageError("indica el nombre de la llave: -i mi-llave", "-i necesita el nombre de una llave")
+			return "", nil, ui.UsageError(msg.T("connect.give_the_name_of_the"), "%s", msg.T("connect.i_needs_the_name_of"))
 		}
 		i++
 		keyName = strings.TrimSuffix(args[i], ".pub")
 		if !validKeyName(keyName) {
-			return "", nil, ui.UsageError("-i recibe solo el nombre de la llave (sin ruta ni .pub)", "nombre de llave no válido: %q", args[i])
+			return "", nil, ui.UsageError(msg.T("connect.i_takes_only_the_name"), msg.T("connect.invalid_key_name_q"), args[i])
 		}
 	}
 	if len(sshArgs) == 0 {
-		return "", nil, ui.UsageError("ejemplo: "+buildinfo.Name+" connect usuario@servidor", "falta el destino")
+		return "", nil, ui.UsageError("ejemplo: "+buildinfo.Name+" connect usuario@servidor", "%s", msg.T("connect.the_destination_is_missing"))
 	}
 	return keyName, sshArgs, nil
 }

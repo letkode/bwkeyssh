@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 	"go.letkode.cl/bwkeyssh/internal/buildinfo"
 	"go.letkode.cl/bwkeyssh/internal/config"
+	"go.letkode.cl/bwkeyssh/internal/msg"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 )
 
@@ -19,7 +20,7 @@ func newConfigCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	cmd := &cobra.Command{
 		Use:     "config",
-		Short:   "Muestra la configuración y dónde está el archivo",
+		Short:   msg.T("config.shows_the_configuration_and_where"),
 		Example: "  " + name + " config show\n  " + name + " config show --json\n  " + name + " config path",
 		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -28,11 +29,9 @@ func newConfigCmd(a *app) *cobra.Command {
 	}
 	cmd.AddCommand(
 		&cobra.Command{
-			Use:   "show",
-			Short: "Muestra el valor efectivo de cada clave y su origen",
-			Long: "Muestra el valor efectivo de cada clave y de dónde sale: valor por defecto, archivo,\n" +
-				"variable de entorno (" + buildinfo.EnvPrefix() + "<SECCIÓN>_<CLAVE>) u opción de la línea de comandos.\n" +
-				"Precedencia: opciones > entorno > archivo > valores por defecto.",
+			Use:     "show",
+			Short:   msg.T("config.shows_the_effective_value_of_2"),
+			Long:    fmt.Sprintf(msg.T("config.shows_the_effective_value_of"), buildinfo.EnvPrefix()),
 			Example: "  " + name + " config show\n  " + config.EnvVar("bitwarden.scope") + "=org " + name + " config show --json",
 			Args:    noArgs,
 			RunE: func(_ *cobra.Command, _ []string) error {
@@ -48,7 +47,7 @@ func newConfigCmd(a *app) *cobra.Command {
 		},
 		&cobra.Command{
 			Use:     "path",
-			Short:   "Muestra la ruta del archivo de configuración",
+			Short:   msg.T("config.shows_the_path_of_the"),
 			Example: "  " + name + " config path\n  " + name + " --config ./otra.toml config path",
 			Args:    noArgs,
 			RunE: func(_ *cobra.Command, _ []string) error {
@@ -107,7 +106,7 @@ func (a *app) profileError(fallback, err error) error {
 		code = ui.ExitUsage
 	}
 	return &ui.UserError{
-		Msg:  fmt.Sprintf("no hay un perfil llamado %q", unknown.Name),
+		Msg:  fmt.Sprintf(msg.T("config.there_is_no_profile_called"), unknown.Name),
 		Hint: "perfiles: " + strings.Join(unknown.Known, ", "),
 		Code: code, Err: err,
 	}
@@ -123,31 +122,31 @@ func configUserError(err error) error {
 	case errors.As(err, &pe):
 		where := pe.Path
 		if pe.Line > 0 {
-			where = fmt.Sprintf("%s, línea %d", pe.Path, pe.Line)
+			where = fmt.Sprintf(msg.T("config.s_line_d"), pe.Path, pe.Line)
 		}
 		return &ui.UserError{
-			Msg:  fmt.Sprintf("el archivo de configuración no es válido (%s): %s", where, pe.Msg),
-			Hint: "corrígelo, o bórralo para usar los valores por defecto",
+			Msg:  fmt.Sprintf(msg.T("config.the_configuration_file_is_not"), where, pe.Msg),
+			Hint: msg.T("config.fix_it_or_delete_it"),
 			Code: ui.ExitError,
 		}
 	case errors.As(err, &ue):
 		return &ui.UserError{
-			Msg:  fmt.Sprintf("clave de configuración desconocida %q (%s)", ue.Key, originText(ue.Origin)),
-			Hint: "las claves válidas son: " + strings.Join(config.AllKeys(), ", "),
+			Msg:  fmt.Sprintf(msg.T("config.unknown_configuration_key_q_s"), ue.Key, originText(ue.Origin)),
+			Hint: fmt.Sprintf(msg.T("config.the_valid_keys_are_s"), strings.Join(config.AllKeys(), ", ")),
 			Code: codeFor(ue.Origin),
 		}
 	case errors.As(err, &ie):
-		msg := fmt.Sprintf("valor %q no válido para %s (%s)", ie.Value, ie.Key, originText(ie.Origin))
+		text := fmt.Sprintf(msg.T("config.invalid_value_q_for_s"), ie.Value, ie.Key, originText(ie.Origin))
 		hint := ""
 		if len(ie.Allowed) > 0 {
 			hint = "valores permitidos: " + strings.Join(ie.Allowed, ", ")
 		} else {
 			hint = map[string]string{
-				"expected true or false": "usa true o false",
-				"expected an integer":    "usa un número entero",
+				"expected true or false": msg.T("config.use_true_or_false"),
+				"expected an integer":    msg.T("config.use_a_whole_number"),
 			}[ie.Msg]
 		}
-		return &ui.UserError{Msg: msg, Hint: hint, Code: codeFor(ie.Origin)}
+		return &ui.UserError{Msg: text, Hint: hint, Code: codeFor(ie.Origin)}
 	default:
 		return fmt.Errorf("load config: %w", err)
 	}
@@ -164,22 +163,22 @@ func codeFor(o config.Origin) int {
 func originText(o config.Origin) string {
 	switch o.Source {
 	case config.SourceFile:
-		return "archivo " + o.Detail
+		return fmt.Sprintf(msg.T("config.file_s"), o.Detail)
 	case config.SourceEnv:
-		return "variable " + o.Detail
+		return fmt.Sprintf(msg.T("config.variable_s"), o.Detail)
 	case config.SourceFlag:
-		return "opción " + o.Detail
+		return fmt.Sprintf(msg.T("config.option_s"), o.Detail)
 	default:
-		return "por defecto"
+		return msg.T("config.default")
 	}
 }
 
 func writeConfigText(w io.Writer, l *config.Loaded) error {
 	state := ""
 	if !l.FileExists {
-		state = " (no existe: se usan los valores por defecto)"
+		state = msg.T("config.it_does_not_exist_the")
 	}
-	if _, err := fmt.Fprintf(w, "Archivo: %s%s\nPerfil: %s\n\n", l.Path, state, l.Profile); err != nil {
+	if _, err := fmt.Fprintf(w, msg.T("config.file_s_s_profile_s"), l.Path, state, l.Profile); err != nil {
 		return err
 	}
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
