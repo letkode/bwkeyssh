@@ -10,15 +10,66 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
+
+	kit "go.letkode.cl/cli-kit/update"
 )
 
 // BitwardenRepo is where Bitwarden publishes its command line client.
 const BitwardenRepo = "bitwarden/clients"
 
-const maxExtracted = 500 << 20
+const (
+	maxExtracted = 500 << 20
+	maxBinary    = 200 << 20
+)
+
+// BWClient reads the releases of the Bitwarden CLI.
+type BWClient struct {
+	Repo  string // owner/name, normally BitwardenRepo
+	API   string // https://api.github.com when empty
+	Token string
+	HTTP  *http.Client
+}
+
+// get downloads a url, at most limit bytes.
+func (c BWClient) get(ctx context.Context, url, accept string, limit int64) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", accept)
+	req.Header.Set("User-Agent", "release-updater")
+	if c.Token != "" {
+		// Dropped by net/http on a redirect to another host.
+		req.Header.Set("Authorization", "Bearer "+c.Token)
+	}
+	client := c.HTTP
+	if client == nil {
+		client = http.DefaultClient
+	}
+	res, err := client.Do(req) //nolint:gosec // the release server
+	if err != nil {
+		return nil, fmt.Errorf("download: %w", err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("download %s: %s", url, res.Status)
+	}
+	data, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	if err != nil {
+		return nil, fmt.Errorf("download: %w", err)
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("download %s: too large", url)
+	}
+	return data, nil
+}
 
 // bwAsset is the file of the CLI version for a system: the same one the
 // download link of bitwarden.com serves. There is no Windows build for ARM,
@@ -33,7 +84,7 @@ func bwAsset(goos, goarch, version string) string {
 
 // FetchBW downloads the latest Bitwarden CLI into dest, checking the SHA-256
 // published with it, and returns its version.
-func (c Client) FetchBW(ctx context.Context, goos, goarch, dest string) (string, error) {
+func (c BWClient) FetchBW(ctx context.Context, goos, goarch, dest string) (string, error) {
 	api := c.API
 	if api == "" {
 		api = "https://api.github.com"
@@ -122,7 +173,7 @@ func unzipOne(archive []byte, name, dest string) error {
 		if err != nil || n > maxExtracted {
 			return fmt.Errorf("extract %s: %w", name, errors.Join(err, errors.New("bad or oversized file")))
 		}
-		return Replace(dest, staged)
+		return kit.Replace(dest, staged)
 	}
 	return fmt.Errorf("the archive has no %s", name)
 }

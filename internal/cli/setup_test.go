@@ -523,7 +523,7 @@ func bwServer(t *testing.T, w *world) {
 		}}}})
 	}))
 	t.Cleanup(s.Close)
-	w.bwReleases = func() update.Client { return update.Client{Repo: "o/r", API: s.URL} }
+	w.bwReleases = func() update.BWClient { return update.BWClient{Repo: "o/r", API: s.URL} }
 }
 
 func TestSetupInstallsBWOnlyWithConsent(t *testing.T) {

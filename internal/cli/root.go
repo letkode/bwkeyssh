@@ -19,6 +19,7 @@ import (
 	"go.letkode.cl/bwkeyssh/internal/ui"
 	"go.letkode.cl/bwkeyssh/internal/update"
 	"go.letkode.cl/bwkeyssh/internal/vault"
+	kit "go.letkode.cl/cli-kit/update"
 )
 
 // GlobalOptions holds the flags shared by every command.
@@ -57,9 +58,9 @@ type app struct {
 	probe      func(ctx context.Context, addresses []string) agent.Result
 	sleep      func(time.Duration)
 	// releases reads the published versions.
-	releases func() (update.Client, error)
+	releases func() (kit.Client, error)
 	// bwReleases reads the releases of the Bitwarden CLI.
-	bwReleases func() update.Client
+	bwReleases func() update.BWClient
 }
 
 // Execute runs the command line and returns the process exit code.

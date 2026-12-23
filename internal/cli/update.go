@@ -14,6 +14,7 @@ import (
 	"go.letkode.cl/bwkeyssh/internal/platform"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 	"go.letkode.cl/bwkeyssh/internal/update"
+	kit "go.letkode.cl/cli-kit/update"
 )
 
 // assetName is the release file of an operating system on this processor.
@@ -37,20 +38,20 @@ func goosOf(kind platform.Kind) string {
 }
 
 // releaseClient reads the releases and verifies them with the built-in key.
-func (a *app) releaseClient() (update.Client, error) {
+func (a *app) releaseClient() (kit.Client, error) {
 	if a.releases != nil {
 		return a.releases()
 	}
 	key, err := update.PublicKey()
 	if err != nil {
-		return update.Client{}, err
+		return kit.Client{}, err
 	}
-	return update.Client{Repo: buildinfo.Repo, PublicKey: key, Token: a.getenv(buildinfo.EnvPrefix() + "GITHUB_TOKEN")}, nil
+	return kit.Client{Repo: buildinfo.Repo, PublicKey: key, Token: a.getenv(buildinfo.EnvPrefix() + "GITHUB_TOKEN")}, nil
 }
 
 // downloadWindowsBinary gets the Windows executable of this same release.
 func (s *setupRun) downloadWindowsBinary(dest string) error {
-	if !update.IsRelease(buildinfo.Version) {
+	if !kit.IsRelease(buildinfo.Version) {
 		return errors.New("este programa no es de un release")
 	}
 	client, err := s.releaseClient()
@@ -91,9 +92,9 @@ func newUpdateCmd(a *app) *cobra.Command {
 func updateError(err error) error {
 	hint := "inténtalo más tarde o descarga el programa desde https://github.com/" + buildinfo.Repo + "/releases"
 	switch {
-	case errors.Is(err, update.ErrNoPublicKey):
+	case errors.Is(err, kit.ErrNoPublicKey):
 		return &ui.UserError{Msg: "este programa no trae la clave para verificar versiones", Hint: hint, Code: ui.ExitError, Err: err}
-	case errors.Is(err, update.ErrUnsigned):
+	case errors.Is(err, kit.ErrUnsigned):
 		return &ui.UserError{Msg: "la versión publicada no está firmada: no se instala", Hint: hint, Code: ui.ExitError, Err: err}
 	}
 	return &ui.UserError{Msg: fmt.Sprintf("no se pudo actualizar: %v", err), Hint: hint, Code: ui.ExitError, Err: err}
@@ -110,10 +111,10 @@ func (a *app) runUpdate(ctx context.Context, check, force bool) error {
 	}
 	current := buildinfo.Version
 	if !force {
-		if !update.IsRelease(current) {
+		if !kit.IsRelease(current) {
 			return &ui.UserError{Msg: fmt.Sprintf("este programa es una compilación de desarrollo (%s)", current), Hint: "usa --force para instalar la " + release.Version, Code: ui.ExitError}
 		}
-		if !update.Newer(release.Version, current) {
+		if !kit.Newer(release.Version, current) {
 			_, err = fmt.Fprintf(a.stdout, "Ya tienes la última versión (%s).\n", current)
 			return err
 		}
@@ -154,7 +155,7 @@ func (a *app) runUpdate(ctx context.Context, check, force bool) error {
 		}
 	}
 	for _, f := range files {
-		if err := update.Replace(f.dest, f.staged); err != nil {
+		if err := kit.Replace(f.dest, f.staged); err != nil {
 			return updateError(err)
 		}
 		_, _ = fmt.Fprintf(a.stdout, "ACTUALIZADO  %s\n", f.dest)

@@ -20,6 +20,7 @@ import (
 	"go.letkode.cl/bwkeyssh/internal/sshconfig"
 	"go.letkode.cl/bwkeyssh/internal/ui"
 	"go.letkode.cl/bwkeyssh/internal/update"
+	kit "go.letkode.cl/cli-kit/update"
 )
 
 // localBinPath adds ~/.local/bin to the PATH only when it is not there.
@@ -33,7 +34,7 @@ const disableServiceHint = "en PowerShell como administrador: Stop-Service ssh-a
 // minBWVersion is the oldest bw supported.
 const minBWVersion = "2025.1.2"
 
-func bwTooOld(version string) bool { return update.Newer(minBWVersion, version) }
+func bwTooOld(version string) bool { return kit.Newer(minBWVersion, version) }
 
 type setupOptions struct {
 	replaceLegacy bool
@@ -169,7 +170,7 @@ func (s *setupRun) checkBW() {
 		case fileExists(dest):
 			s.warn("bw está en %s, que no está en el PATH de esta terminal", dest)
 		case s.consent("Falta bw, el CLI de Bitwarden. ¿Descargarlo de Bitwarden e instalarlo en " + dest + "?"):
-			client := update.Client{Repo: update.BitwardenRepo}
+			client := update.BWClient{Repo: update.BitwardenRepo}
 			if s.bwReleases != nil {
 				client = s.bwReleases()
 			}

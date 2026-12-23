@@ -21,6 +21,7 @@ import (
 	"go.letkode.cl/bwkeyssh/internal/update"
 	"go.letkode.cl/bwkeyssh/internal/vault"
 	"go.letkode.cl/bwkeyssh/internal/vault/fake"
+	kit "go.letkode.cl/cli-kit/update"
 )
 
 var fixtures = filepath.Join("..", "..", "testdata", "keys")
@@ -93,8 +94,8 @@ type world struct {
 	command    func(ctx context.Context, name string, args ...string) ([]byte, error)
 	executable string
 	probe      func(ctx context.Context, addresses []string) agent.Result
-	releases   func() (update.Client, error)
-	bwReleases func() update.Client
+	releases   func() (kit.Client, error)
+	bwReleases func() update.BWClient
 	account    account
 	// interactive drops the --no-input that run adds.
 	interactive bool
@@ -141,10 +142,10 @@ func (w *world) run(args ...string) int {
 	a.releases = w.releases
 	a.bwReleases = w.bwReleases
 	if a.bwReleases == nil {
-		a.bwReleases = func() update.Client { return update.Client{API: "http://127.0.0.1:1"} }
+		a.bwReleases = func() update.BWClient { return update.BWClient{API: "http://127.0.0.1:1"} }
 	}
 	if a.releases == nil {
-		a.releases = func() (update.Client, error) { return update.Client{}, update.ErrNoPublicKey }
+		a.releases = func() (kit.Client, error) { return kit.Client{}, kit.ErrNoPublicKey }
 	}
 	a.executable = func() (string, error) { return w.executable, nil }
 	a.sleep = func(time.Duration) {}

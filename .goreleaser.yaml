@@ -29,7 +29,7 @@ checksum:
 # "update" and "setup" only install files listed in a signed checksums file.
 signs:
   - cmd: go
-    args: ["run", "./internal/tools/relsign", "sign", "{{ .Version }}", "${artifact}", "${signature}"]
+    args: ["run", "go.letkode.cl/cli-kit/cmd/relsign", "sign", "-pub", "internal/update/release.pub", "{{ .Version }}", "${artifact}", "${signature}"]
     artifacts: checksum
     signature: "${artifact}.sig"
 
