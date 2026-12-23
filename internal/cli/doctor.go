@@ -164,7 +164,7 @@ func (d *doctorRun) checkWindowsService() {
 		d.problem(doctor.StatusWarn, "windows-agent", msg.T("doctor.could_not_check_the_windows"), err.Error(), "")
 	default:
 		d.problem(doctor.StatusError, "windows-agent", msg.T("doctor.the_windows_ssh_agent_service"),
-			msg.T("doctor.it_takes_the_agent_pipe"), disableServiceHint)
+			msg.T("doctor.it_takes_the_agent_pipe"), disableServiceHint())
 	}
 }
 
