@@ -4,7 +4,7 @@
 
 A guide to every feature. Start with [install](getting-started/install.md).
 
-> The program's messages are in Spanish for now, so example outputs appear in Spanish.
+> The program speaks English and Spanish: see [the language](getting-started/config.md#language). Example outputs are in English; the [Spanish guide](../es/README.md) shows them in Spanish.
 
 ## [Getting started](getting-started/README.md)
 

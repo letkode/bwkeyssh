@@ -27,8 +27,8 @@ It asks for a passphrase by default. The file gets `0600` permissions.
 
 ```text
 $ bwkeyssh keys export web-server -f ppk --no-passphrase -o .
-Exportada /home/ana/web-server.ppk (ppk, sin passphrase)
-Recuerda borrar esta copia cuando la herramienta ya no la necesite: la llave privada no debe quedar en el disco.
+Exported /home/ana/web-server.ppk (ppk, without a passphrase)
+Remember to delete this copy when the tool no longer needs it: the private key must not stay on disk.
 ```
 
 ```bash

@@ -10,7 +10,7 @@ bwkeyssh profile use <name>
 
 ```text
 $ bwkeyssh profile use company-a
-Perfil por defecto: company-a. Recuerda activar su cuenta en la app de Bitwarden para conectar.
+Default profile: company-a. Remember to activate its account in the Bitwarden app to connect.
 ```
 
 For a single command use `--profile <name>` or `BWKEYSSH_PROFILE`, which take priority. Changing the profile does **not** change the app's active account.

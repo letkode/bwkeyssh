@@ -26,8 +26,8 @@ bwkeyssh connect web -L 8080:localhost:80
 The agent only offers the keys of the app's **active account**. If it is not the host's:
 
 ```text
-AVISO: el agente no ofrece la llave trabajo. Es del perfil empresa-a: activa y desbloquea esa cuenta
-       en la app de Bitwarden (la app solo sirve las llaves de la cuenta activa).
+WARNING: the agent does not offer the key work. It belongs to the profile company-a: activate and unlock that account
+         in the Bitwarden app (the app only serves the keys of the active account).
 ```
 
 Sessions already open are not cut when you switch accounts.

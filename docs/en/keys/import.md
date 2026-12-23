@@ -25,13 +25,13 @@ Simulate first:
 
 ```text
 $ bwkeyssh keys import old-keys --dry-run
-IMPORTARÍA old-keys/id_ed25519 — como SSH - id_ed25519
-OMITIDA    old-keys/id_ed25519.pub — es una llave pública
-IMPORTARÍA old-keys/web-server.pem — como SSH - web-server
-DUPLICADA  old-keys/web-server.ppk — de web-server
+WOULD IMPORT   old-keys/id_ed25519 — as SSH - id_ed25519
+SKIPPED        old-keys/id_ed25519.pub — it is a public key
+WOULD IMPORT   old-keys/web-server.pem — as SSH - web-server
+DUPLICATE      old-keys/web-server.ppk — of web-server
 
-Totales: 2 IMPORTARÍA, 0 YA EXISTE, 1 DUPLICADA, 1 OMITIDA, 0 FALLÓ
-(simulación: no se creó nada en Bitwarden)
+Totals: 2 WOULD IMPORT, 0 ALREADY EXISTS, 1 DUPLICATE, 1 SKIPPED, 0 FAILED
+(dry run: nothing was created in Bitwarden)
 ```
 
 Then import:

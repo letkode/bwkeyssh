@@ -12,8 +12,8 @@ Removes its hosts, the `.pub` files it wrote, its session, its `bw` login and it
 
 ```text
 $ bwkeyssh profile rm company-a --remove-hosts
-OK     perfil company-a quitado de /home/ana/.config/bwkeyssh/config.toml
-OK     la cuenta en Bitwarden no se tocó
+OK     profile company-a removed from /home/ana/.config/bwkeyssh/config.toml
+OK     the account in Bitwarden was not touched
 ```
 
 `bwkeyssh --profile <name> uninstall` does the same.

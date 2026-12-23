@@ -10,7 +10,7 @@ bwkeyssh lock
 
 ```text
 $ bwkeyssh lock
-Bitwarden bloqueado y sesión borrada.
+Bitwarden locked and session deleted.
 ```
 
 Locks every profile (with `--profile`, only that one). The master password is asked next time. It does not lock the desktop app.

@@ -12,13 +12,13 @@ Checks `bw` and its session, the agent and its keys, the bridge (WSL), the shell
 
 ```text
 $ bwkeyssh doctor
-ERROR  no responde ningún agente (Error connecting to agent)
-       Causa:   Bitwarden está cerrado o tiene el agente SSH desactivado
-       Arreglo: abre Bitwarden y activa el agente SSH; bwkeyssh setup
-AVISO  el perfil del shell no está configurado
-       Causa:   sin NODE_OPTIONS, bw puede fallar en WSL con ETIMEDOUT o Syncing failed
-       Arreglo: bwkeyssh setup
-OK     está el .pub de la llave por defecto en /home/ana/.ssh
+ERROR  no agent answers (Error connecting to agent)
+       Cause: Bitwarden is closed or has the SSH agent turned off
+       Fix:   open Bitwarden and turn on the SSH agent; bwkeyssh setup
+WARN   the shell profile is not set up
+       Cause: without NODE_OPTIONS, bw may fail on WSL with ETIMEDOUT or Syncing failed
+       Fix:   bwkeyssh setup
+OK     the .pub of the default key is in /home/ana/.ssh
 ```
 
 Exits with `4` when there is no agent and `1` on other errors. See also [troubleshooting](../reference/troubleshooting.md).

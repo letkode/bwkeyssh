@@ -6,7 +6,7 @@ SSH keys in Bitwarden, with no private keys on disk.
 
 `bwkeyssh` sets up your machine so **Bitwarden** stores your SSH keys and its desktop app signs connections as the SSH agent. It works on Windows, WSL, Linux and macOS. It does not replace Bitwarden: it migrates keys into the vault, writes `.pub` files, manages the SSH config and connects WSL to the Windows agent.
 
-> **Status:** tested on WSL and Windows; not yet on Linux or macOS desktops. The program's messages are in Spanish for now. Progress is in [`PLAN.md`](PLAN.md) and changes in [`CHANGELOG.md`](CHANGELOG.md) (both in Spanish).
+> **Status:** tested on WSL and Windows; not yet on Linux or macOS desktops. The program speaks English and Spanish ([choose the language](docs/en/getting-started/config.md#language)). Progress is in [`PLAN.md`](PLAN.md) and changes in [`CHANGELOG.md`](CHANGELOG.md) (both in Spanish).
 
 ## Requirements
 

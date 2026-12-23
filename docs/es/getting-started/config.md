@@ -19,6 +19,7 @@ Otra ruta: `--config <ruta>` o `BWKEYSSH_CONFIG`.
 bwkeyssh config path          # ruta que se está usando
 bwkeyssh config show          # valor de cada clave y su origen
 bwkeyssh config show --json
+bwkeyssh config set ui.language es    # el idioma de todos los textos (en | es)
 ```
 
 ```text
@@ -59,9 +60,29 @@ pubkey_unbound = false      # true rompe JetBrains Gateway
 
 [agent]
 socket = "auto"
+
+[ui]
+language = ""               # en | es; vacío sigue el idioma del sistema
 ```
 
 Una clave desconocida o un valor no permitido es un error que indica la línea o la clave.
+
+## Idioma
+
+`bwkeyssh` habla inglés y español: ayuda, mensajes, preguntas y resultados. El idioma se elige en este orden, y gana el primero que exista:
+
+1. la variable `BWKEYSSH_LANG` (`en` o `es`);
+2. la variable `BWKEYSSH_UI_LANGUAGE` (la variable de `ui.language`);
+3. `ui.language` en el archivo de configuración;
+4. el idioma del sistema;
+5. inglés.
+
+```bash
+bwkeyssh config set ui.language es    # lo guarda en el archivo (conserva comentarios y deja un respaldo .bak-<fecha>)
+BWKEYSSH_LANG=en bwkeyssh host list   # solo esta vez
+```
+
+[`setup`](setup.md) lo pregunta la primera vez si hay terminal. Con `--config <ruta>` el idioma se lee de ese archivo y se guarda en él. Por ahora `config set` solo cambia `ui.language`. Los comandos, las opciones, las claves de configuración, los códigos de salida y el JSON no se traducen; tampoco los mensajes de `bw`, `ssh` ni del sistema.
 
 ## Precedencia
 

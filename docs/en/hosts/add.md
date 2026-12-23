@@ -30,11 +30,11 @@ bwkeyssh host add web web.example.com deploy 2222 --key web-server
 
 ```text
 INCLUDE      /home/ana/.ssh/config
-AÑADIDO      /home/ana/.ssh/bwkeyssh/hosts.conf (web, local)
+ADDED        /home/ana/.ssh/bwkeyssh/hosts.conf (web, local)
 
-Siguiente paso: autoriza la llave en el servidor, con una llave que ya tenga acceso:
+Next step: authorize the key on the server, with a key that already has access:
   bwkeyssh host authorize web
-o, a mano:
+or, by hand:
   ssh-copy-id -i ~/.ssh/web-server.pub -p 2222 deploy@web.example.com
 ```
 
@@ -42,9 +42,9 @@ With a new key just for that server (recommended for production):
 
 ```text
 $ bwkeyssh host add prod prod.example.com ubuntu --new-key
-CREADA       llave prod en Bitwarden (SHA256:pYshBN4X7LwUM1e9grIokCFNzQh79ExejgOf55sO7s0)
-ESCRITA      /home/ana/.ssh/prod.pub
-AÑADIDO      /home/ana/.ssh/bwkeyssh/hosts.conf (prod, local)
+CREATED      key prod in Bitwarden (SHA256:pYshBN4X7LwUM1e9grIokCFNzQh79ExejgOf55sO7s0)
+WRITTEN      /home/ana/.ssh/prod.pub
+ADDED        /home/ana/.ssh/bwkeyssh/hosts.conf (prod, local)
 ```
 
 Next: [authorize the key on the server](authorize.md).

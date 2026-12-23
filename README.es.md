@@ -6,7 +6,7 @@ Llaves SSH en Bitwarden, sin llaves privadas en el disco.
 
 `bwkeyssh` prepara el equipo para que **Bitwarden** guarde tus llaves SSH y su app de escritorio firme las conexiones como agente. Funciona en Windows, WSL, Linux y macOS. No reemplaza a Bitwarden: migra llaves a la bóveda, genera los `.pub`, administra la configuración SSH y conecta WSL con el agente de Windows.
 
-> **Estado:** probado en WSL y Windows; falta probarlo en escritorios Linux y macOS. El avance está en [`PLAN.md`](PLAN.md) y los cambios en [`CHANGELOG.md`](CHANGELOG.md).
+> **Estado:** probado en WSL y Windows; falta probarlo en escritorios Linux y macOS. El programa habla inglés y español ([elegir el idioma](docs/es/getting-started/config.md#idioma)). El avance está en [`PLAN.md`](PLAN.md) y los cambios en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Requisitos
 
@@ -60,7 +60,7 @@ docker compose run --rm dev            # shell dentro del contenedor
 
 La CI (`.github/workflows/ci.yml`) compila, prueba y pasa lint y govulncheck en Ubuntu y Windows. Un tag `vX.Y.Z` dispara `release.yml`, que publica los binarios con GoReleaser. Antes de crear el tag, pasa la sección `[Unreleased]` de `CHANGELOG.md` a la nueva versión.
 
-Las reglas del proyecto (nada de llaves privadas en disco, mensajes en español, etc.) están en [`CLAUDE.md`](CLAUDE.md) y la sección 3 de [`PLAN.md`](PLAN.md).
+Las reglas del proyecto (nada de llaves privadas en disco, mensajes en inglés y español, etc.) están en [`CLAUDE.md`](CLAUDE.md) y la sección 3 de [`PLAN.md`](PLAN.md).
 
 
 ## Licencia

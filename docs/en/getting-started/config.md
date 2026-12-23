@@ -19,17 +19,19 @@ Another path: `--config <path>` or `BWKEYSSH_CONFIG`.
 bwkeyssh config path          # path in use
 bwkeyssh config show          # each value and its origin
 bwkeyssh config show --json
+bwkeyssh config set ui.language es    # the language of every text (en | es)
 ```
 
 ```text
 $ bwkeyssh config show
-Archivo: /home/ana/.config/bwkeyssh/config.toml
-Perfil: personal
+File: /home/ana/.config/bwkeyssh/config.toml
+Profile: personal
 
-bitwarden.server        = ""            por defecto
-bitwarden.scope         = "personal"    por defecto
-keys.default_key        = "web-server"  archivo /home/ana/.config/bwkeyssh/config.toml
+bitwarden.server        = ""            default
+bitwarden.scope         = "personal"    default
+keys.default_key        = "web-server"  file /home/ana/.config/bwkeyssh/config.toml
 ...
+ui.language             = "en"          file /home/ana/.config/bwkeyssh/config.toml
 ```
 
 ## Every key (default values)
@@ -59,9 +61,29 @@ pubkey_unbound = false      # true breaks JetBrains Gateway
 
 [agent]
 socket = "auto"
+
+[ui]
+language = ""               # en | es; empty follows the system
 ```
 
 An unknown key or a value that is not allowed is an error naming the line or the key.
+
+## Language
+
+`bwkeyssh` speaks English and Spanish: help, messages, questions and results. The language is chosen in this order, and the first one that exists wins:
+
+1. the `BWKEYSSH_LANG` variable (`en` or `es`);
+2. the `BWKEYSSH_UI_LANGUAGE` variable (the variable of `ui.language`);
+3. `ui.language` in the configuration file;
+4. the language of the system;
+5. English.
+
+```bash
+bwkeyssh config set ui.language es    # saves it in the file (keeps comments, leaves a .bak-<date> backup)
+BWKEYSSH_LANG=en bwkeyssh host list   # just this once
+```
+
+[`setup`](setup.md) asks for it the first time when there is a terminal. With `--config <path>` the language is read from, and saved in, that file. `config set` only changes `ui.language` for now. Commands, options, configuration keys, exit codes and JSON are not translated; neither are the messages of `bw`, `ssh` or the system.
 
 ## Precedence
 
