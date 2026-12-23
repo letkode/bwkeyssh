@@ -15,6 +15,7 @@ func init() {
 		"config.set_saved":                        "Language saved: %s (%s)\n",
 		"config.set_unchanged":                    "The language was already %s (%s)\n",
 		"setup.language_saved":                    "language: %s (saved in %s)",
+		"root.options_placeholder":                "[options]",
 		"config.could_not_save_the_configuration": "could not save the configuration: %v",
 	})
 	register(i18n.Es, map[string]string{
@@ -29,6 +30,7 @@ func init() {
 		"config.set_saved":                        "Idioma guardado: %s (%s)\n",
 		"config.set_unchanged":                    "El idioma ya era %s (%s)\n",
 		"setup.language_saved":                    "idioma: %s (guardado en %s)",
+		"root.options_placeholder":                "[opciones]",
 		"config.could_not_save_the_configuration": "no se pudo guardar la configuración: %v",
 	})
 }

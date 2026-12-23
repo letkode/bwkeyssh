@@ -41,7 +41,12 @@ Antes de dar una tarea por terminada: `make test lint vuln`.
 
 ## Convenciones
 
-- Mensajes al usuario en **español**; identificadores, comentarios y commits en **inglés**.
+- Mensajes al usuario en **inglés y español**: cada texto vive en una tabla de `internal/msg` (`msg.T("clave")`, con `en` y `es`) y
+  el idioma sale de `BWKEYSSH_LANG`, luego de `[ui] language` del `config.toml`, luego del sistema, y si no, inglés. Un texto nuevo
+  lleva sus dos versiones (`internal/msg/messages_*.go`); `TestEveryKeyUsedInTheCodeExists`, la paridad de las tablas y
+  `TestNoSpanishLeftInEnglishRun` fallan si falta una. No se traducen: comandos, opciones, claves TOML, códigos de salida, JSON,
+  ni lo que escriben `bw`, `ssh` o Go. Las pruebas del paquete `cli` fijan el idioma en español (`BWKEYSSH_LANG=es`).
+  Identificadores, comentarios y commits en **inglés**.
 - Errores: `fmt.Errorf("context: %w", err)`; errores para el usuario con `ui.UserError{Msg, Hint}`.
 - Códigos de salida: 0 ok, 1 error, 2 uso incorrecto, 3 Bitwarden bloqueado o sin sesión, 4 agente no disponible.
 - Imports: un bloque para la biblioteca estándar y un solo bloque ordenado para todo lo demás (terceros y propios juntos).

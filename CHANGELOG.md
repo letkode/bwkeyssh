@@ -6,6 +6,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Agregado
+
+- Todos los textos están en inglés y en español. El idioma sale de `BWKEYSSH_LANG` (`en` o `es`), luego de `[ui] language` en
+  `config.toml`, luego del idioma del sistema y, si no, inglés. Con `bwkeyssh config set ui.language en|es` se guarda (conserva
+  comentarios y deja un respaldo `.bak-<fecha>`), y `setup` lo pregunta la primera vez si hay terminal. `config show` muestra
+  `ui.language` con su origen.
+
 ### Cambiado
 
 - Guía completa en `docs/`, en inglés y español, con una página por función. El `README.md` pasa a ser breve y en inglés, con `README.es.md` en español.
@@ -13,6 +20,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
   con `bwkeyssh update`: la clave pública y el formato de la firma no cambian.
 - `update`, la firma de los releases (`relsign`), `buildinfo` y el informe de `doctor` vienen ahora de
   `go.letkode.cl/cli-kit` v0.3.0, en lugar de copias propias. No cambia nada de lo que se ve.
+- Sin idioma configurado y con un sistema que no está en español, los textos salen en inglés (antes eran siempre en español).
+  Para mantener el español: `bwkeyssh config set ui.language es`.
+- Las marcas que `host add` escribe en `~/.ssh/config` (`administrado por`) no cambian de idioma: el programa las lee de vuelta.
 
 ## [0.4.0] - 2026-12-14
 
