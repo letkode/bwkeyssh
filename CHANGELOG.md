@@ -9,6 +9,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ### Cambiado
 
 - Guía completa en `docs/`, en inglés y español, con una página por función. El `README.md` pasa a ser breve y en inglés, con `README.es.md` en español.
+- El módulo se llama `go.letkode.cl/bwkeyssh` y se compila con Go 1.27.5. Las versiones instaladas siguen actualizándose
+  con `bwkeyssh update`: la clave pública y el formato de la firma no cambian.
+- `update`, la firma de los releases (`relsign`), `buildinfo` y el informe de `doctor` vienen ahora de
+  `go.letkode.cl/cli-kit` v0.3.0, en lugar de copias propias. No cambia nada de lo que se ve.
 
 ## [0.4.0] - 2026-12-14
 
