@@ -22,10 +22,10 @@ import (
 func newKeysPubCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	cmd := &cobra.Command{
-		Use:     "pub [nombres...]",
+		Use:     msg.T("keys_pub.pub_names"),
 		Short:   msg.T("keys_pub.writes_the_pub_files_of"),
 		Long:    msg.T("keys_pub.writes_name_pub_the_public"),
-		Example: "  " + name + " keys pub mi-servidor\n  " + name + " keys pub -a\n  " + name + " keys pub id_ed25519 -d ./pubs",
+		Example: fmt.Sprintf(msg.T("keys_pub.s_keys_pub_my_server"), name, name, name),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			all, _ := cmd.Flags().GetBool("all")
 			if len(args) == 0 && !all {
@@ -136,7 +136,7 @@ func (a *app) writePub(dir, name, publicKey string) error {
 	switch {
 	case err == nil:
 		if strings.TrimSpace(strings.ReplaceAll(string(existing), "\r\n", "\n")) == strings.TrimSpace(content) {
-			_, _ = fmt.Fprintf(a.stdout, "SIN CAMBIOS  %s\n", path)
+			_, _ = fmt.Fprintf(a.stdout, msg.T("keys_pub.no_changes_s"), path)
 			return nil
 		}
 		if _, err := fileutil.Backup(path, a.now()); err != nil {
@@ -152,6 +152,6 @@ func (a *app) writePub(dir, name, publicKey string) error {
 		return err
 	}
 	a.recordPub(path)
-	_, _ = fmt.Fprintf(a.stdout, "ESCRITA      %s\n", path)
+	_, _ = fmt.Fprintf(a.stdout, msg.T("keys_pub.written_s"), path)
 	return nil
 }

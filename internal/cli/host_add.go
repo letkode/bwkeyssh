@@ -37,13 +37,11 @@ func newHostAddCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	var opts hostAddOptions
 	cmd := &cobra.Command{
-		Use:   "add [alias] [host] [usuario] [puerto]",
-		Short: msg.T("host_add.adds_or_updates_a_host"),
-		Long:  fmt.Sprintf(msg.T("host_add.writes_the_host_block_of"), windowsAgentPipe),
-		Example: "  " + name + " host add mi-servidor servidor.ejemplo.com deploy 2222 --key mi-servidor\n" +
-			"  " + name + " host add produccion prod.ejemplo.com ubuntu --new-key\n" +
-			"  " + name + " host add mi-servidor-gw servidor.ejemplo.com deploy --agent",
-		Args: cobra.MaximumNArgs(4),
+		Use:     msg.T("host_add.add_alias_host_user_port"),
+		Short:   msg.T("host_add.adds_or_updates_a_host"),
+		Long:    fmt.Sprintf(msg.T("host_add.writes_the_host_block_of"), windowsAgentPipe),
+		Example: fmt.Sprintf(msg.T("host_add.s_host_add_my_server"), name, name, name),
+		Args:    cobra.MaximumNArgs(4),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			overrides := overridesFrom(cmd, map[string]string{"org": "bitwarden.organization", "collection": "bitwarden.collection"})
 			if cmd.Flags().Changed("org") {

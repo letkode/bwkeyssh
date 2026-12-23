@@ -18,12 +18,11 @@ import (
 func newKeysCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	cmd := &cobra.Command{
-		Use:   "keys",
-		Short: msg.T("keys.lists_generates_pub_files_imports"),
-		Example: "  " + name + " keys list\n  " + name + " keys pub -a\n  " + name + " keys import ~/.ssh\n" +
-			"  " + name + " keys export mi-servidor -f ppk",
-		Args: noArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+		Use:     "keys",
+		Short:   msg.T("keys.lists_generates_pub_files_imports"),
+		Example: fmt.Sprintf(msg.T("keys.s_keys_list_s_keys"), name, name, name, name),
+		Args:    noArgs,
+		RunE:    func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	cmd.AddCommand(newKeysListCmd(a), newKeysPubCmd(a), newKeysImportCmd(a), newKeysExportCmd(a), newKeysDefaultCmd(a))
 	return cmd
@@ -114,7 +113,7 @@ func newKeysListCmd(a *app) *cobra.Command {
 				return err
 			}
 			tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
-			_, _ = fmt.Fprintln(tw, "NOMBRE\tTIPO\tHUELLA\tALCANCE")
+			_, _ = fmt.Fprintln(tw, msg.T("keys.name_type_fingerprint_scope"))
 			for _, r := range rows {
 				_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", r.Name, r.Type, r.Fingerprint, r.Scope)
 			}
@@ -144,7 +143,7 @@ func findItems(items []vault.Item, prefix string, names []string) ([]vault.Item,
 		case 0:
 			return nil, &ui.UserError{
 				Msg:  fmt.Sprintf(msg.T("keys.there_is_no_key_called"), want),
-				Hint: "disponibles: " + strings.Join(displayNames(items, prefix), ", "),
+				Hint: fmt.Sprintf(msg.T("keys.available_s"), strings.Join(displayNames(items, prefix), ", ")),
 				Code: ui.ExitError,
 			}
 		default:

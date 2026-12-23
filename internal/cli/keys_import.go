@@ -51,7 +51,7 @@ func newKeysImportCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	var opts importOptions
 	cmd := &cobra.Command{
-		Use:     "import [rutas...]",
+		Use:     msg.T("keys_import.import_paths"),
 		Short:   msg.T("keys_import.imports_private_keys_from_files"),
 		Long:    msg.T("keys_import.reads_private_keys_openssh_pem"),
 		Example: fmt.Sprintf(msg.T("keys_import.s_keys_import_ssh_dry"), name, name, name),
@@ -331,7 +331,7 @@ func (a *app) importOne(ctx context.Context, v vault.Vault, cfg config.Config, t
 		return fail(msg.T("keys_import.there_is_already_another_key"), e.name)
 	}
 	if dryRun {
-		e.status, e.detail = statusWouldBe(), "como "+cfg.Bitwarden.ItemPrefix+e.name
+		e.status, e.detail = statusWouldBe(), fmt.Sprintf(msg.T("keys_import.as_s_s"), cfg.Bitwarden.ItemPrefix, e.name)
 		return e
 	}
 
@@ -345,7 +345,7 @@ func (a *app) importOne(ctx context.Context, v vault.Vault, cfg config.Config, t
 		return fail(msg.T("keys_import.could_not_create_it_in"), vaultUserError(err))
 	}
 	names[strings.ToLower(e.name)] = true
-	e.status, e.detail, e.inVault = statusImported(), "como "+n.Name, true
+	e.status, e.detail, e.inVault = statusImported(), fmt.Sprintf(msg.T("keys_import.as_s"), n.Name), true
 	return e
 }
 
@@ -360,7 +360,7 @@ func (a *app) resolveKnown(e *importEntry, path string, existing map[string]stri
 	e.name = keyNameFromFile(path)
 	seen[e.fingerprint] = e
 	if display, ok := existing[e.fingerprint]; ok {
-		e.status, e.detail, e.name, e.inVault = statusExists(), "como "+display, display, true
+		e.status, e.detail, e.name, e.inVault = statusExists(), fmt.Sprintf(msg.T("keys_import.as_s"), display), display, true
 		return true
 	}
 	return false
@@ -409,7 +409,7 @@ func importErrorText(err error) string {
 	var ue *ui.UserError
 	switch {
 	case errors.Is(err, keys.ErrWrongPassphrase):
-		return "passphrase incorrecta"
+		return msg.T("keys_import.wrong_passphrase")
 	case errors.Is(err, keys.ErrPassphraseRequired):
 		return msg.T("keys_import.the_key_has_a_passphrase")
 	case errors.As(err, &ue):
@@ -435,7 +435,7 @@ func (a *app) printImportSummary(entries []*importEntry, dryRun bool) {
 	if dryRun {
 		created = statusWouldBe()
 	}
-	_, _ = fmt.Fprintf(a.stdout, "\nTotales: %d %s, %d %s, %d %s, %d %s, %d %s\n",
+	_, _ = fmt.Fprintf(a.stdout, msg.T("keys_import.totals_d_s_d_s"),
 		counts[created], created, counts[statusExists()], statusExists(), counts[statusDuplicate()], statusDuplicate(),
 		counts[statusSkipped()], statusSkipped(), counts[statusFailed()], statusFailed())
 	if dryRun {
@@ -474,7 +474,7 @@ func (a *app) removeOriginals(ctx context.Context, v vault.Vault, cfg config.Con
 			_, _ = fmt.Fprintf(a.stderr, msg.T("keys_import.error_could_not_delete_s"), e.path, err)
 			continue
 		}
-		_, _ = fmt.Fprintf(a.stdout, "BORRADA    %s\n", e.path)
+		_, _ = fmt.Fprintf(a.stdout, msg.T("keys_import.deleted_s"), e.path)
 	}
 	return nil
 }

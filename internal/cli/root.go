@@ -129,7 +129,7 @@ func noArgs(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 	if cmd.HasSubCommands() {
-		return ui.UsageError(helpHint(cmd), "comando desconocido %q", args[0])
+		return ui.UsageError(helpHint(cmd), msg.T("root.unknown_command_q"), args[0])
 	}
 	return ui.UsageError(helpHint(cmd), msg.T("root.s_takes_no_arguments_got"), cmd.CommandPath(), args[0])
 }
@@ -148,13 +148,13 @@ func localize(root *cobra.Command) {
 	root.PersistentFlags().BoolP("help", "h", false, msg.T("root.shows_the_help"))
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.SetHelpCommand(&cobra.Command{
-		Use:    "help [comando]",
+		Use:    msg.T("root.help_command"),
 		Short:  msg.T("root.shows_the_help_of_a"),
 		Hidden: true,
 		RunE: func(c *cobra.Command, args []string) error {
 			target, _, err := c.Root().Find(args)
 			if err != nil || target == nil {
-				return ui.UsageError(helpHint(c.Root()), "comando desconocido %q", strings.Join(args, " "))
+				return ui.UsageError(helpHint(c.Root()), msg.T("root.unknown_command_q"), strings.Join(args, " "))
 			}
 			return target.Help()
 		},

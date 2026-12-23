@@ -164,7 +164,7 @@ func (a *app) runUpdate(ctx context.Context, check, force bool) error {
 		if err := update.Replace(f.dest, f.staged); err != nil {
 			return updateError(err)
 		}
-		_, _ = fmt.Fprintf(a.stdout, "ACTUALIZADO  %s\n", f.dest)
+		_, _ = fmt.Fprintf(a.stdout, msg.T("update.updated_s"), f.dest)
 	}
 	if plat.Kind() == platform.WSL && fileExists(userUnitPath(plat.HomeDir(), unitName())) {
 		if _, err := a.runCommand(ctx, "systemctl", "--user", "restart", unitName()); err != nil {

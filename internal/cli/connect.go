@@ -19,12 +19,10 @@ import (
 func newConnectCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	return &cobra.Command{
-		Use:   msg.T("connect.connect_i_key_destination_ssh"),
-		Short: msg.T("connect.connects_with_ssh_using_a"),
-		Long:  fmt.Sprintf(msg.T("connect.runs_ssh_i_ssh_key"), name),
-		Example: "  " + name + " connect deploy@servidor.ejemplo.com\n" +
-			"  " + name + " connect -i produccion ubuntu@prod.ejemplo.com -p 2222\n" +
-			"  " + name + " connect mi-servidor -L 8080:localhost:80",
+		Use:     msg.T("connect.connect_i_key_destination_ssh"),
+		Short:   msg.T("connect.connects_with_ssh_using_a"),
+		Long:    fmt.Sprintf(msg.T("connect.runs_ssh_i_ssh_key"), name),
+		Example: fmt.Sprintf(msg.T("connect.s_connect_deploy_server_example"), name, name, name),
 		// ssh has options of its own (-p, -L, ...): they all go through.
 		DisableFlagParsing: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -198,7 +196,7 @@ func splitConnectArgs(args []string) (keyName string, sshArgs []string, err erro
 		}
 	}
 	if len(sshArgs) == 0 {
-		return "", nil, ui.UsageError("ejemplo: "+buildinfo.Name+" connect usuario@servidor", "%s", msg.T("connect.the_destination_is_missing"))
+		return "", nil, ui.UsageError(fmt.Sprintf(msg.T("connect.example_s_connect_user_server"), buildinfo.Name), "%s", msg.T("connect.the_destination_is_missing"))
 	}
 	return keyName, sshArgs, nil
 }

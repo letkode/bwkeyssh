@@ -35,7 +35,7 @@ func newHostAuthorizeCmd(a *app) *cobra.Command {
 		Use:     "authorize <alias>",
 		Short:   msg.T("host_authorize.authorizes_the_key_of_a"),
 		Long:    msg.T("host_authorize.connects_to_the_server_of"),
-		Example: "  " + name + " host authorize produccion\n  " + name + " host authorize produccion --with id_ed25519",
+		Example: fmt.Sprintf(msg.T("host_authorize.s_host_authorize_production_s"), name, name),
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			with, _ := cmd.Flags().GetString("with")
@@ -143,7 +143,7 @@ func (a *app) runHostAuthorize(ctx context.Context, cfg config.Config, alias, wi
 	case bytes.Contains(out, []byte(markAdded)):
 		_, _ = fmt.Fprintf(a.stdout, msg.T("host_authorize.authorized_s_added_to_authorized"), keyName, alias)
 	default:
-		return &ui.UserError{Msg: msg.T("host_authorize.the_server_did_not_confirm"), Hint: "autoriza a mano: " + manual, Code: ui.ExitError}
+		return &ui.UserError{Msg: msg.T("host_authorize.the_server_did_not_confirm"), Hint: fmt.Sprintf(msg.T("host_authorize.authorize_by_hand_s"), manual), Code: ui.ExitError}
 	}
 	// Plain ssh offers the host's own key; connect would add the default one.
 	_, _ = fmt.Fprintf(a.stdout, msg.T("host_authorize.try_it_with_ssh_s"), alias)
@@ -227,7 +227,7 @@ func manualAuthorize(windows bool, pubPath, hostName, alias, user string, port i
 	}
 	if windows {
 		if port != 0 {
-			target += " (puerto " + strconv.Itoa(port) + ")"
+			target += fmt.Sprintf(msg.T("host_authorize.port_s"), strconv.Itoa(port))
 		}
 		return fmt.Sprintf(msg.T("host_authorize.show_the_key_with_get"), pubPath, target)
 	}

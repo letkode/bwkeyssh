@@ -91,7 +91,7 @@ func newHostListCmd(a *app) *cobra.Command {
 				return err
 			}
 			tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
-			header := "ALIAS\tSERVIDOR\tUSUARIO\tPUERTO\tLLAVE\tDESTINO"
+			header := msg.T("host_list.alias_server_user_port_key")
 			withProfiles := len(l.Config.Profiles) > 0
 			if withProfiles {
 				header += "\tPERFIL"
@@ -121,7 +121,7 @@ func newHostRmCmd(a *app) *cobra.Command {
 		Use:     "rm <alias>",
 		Short:   msg.T("host_list.removes_a_host_from_the"),
 		Long:    msg.T("host_list.deletes_the_host_block_of"),
-		Example: "  " + name + " host rm mi-servidor",
+		Example: fmt.Sprintf(msg.T("host_list.s_host_rm_my_server"), name),
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			target, _ := cmd.Flags().GetString("target")
@@ -157,7 +157,7 @@ func newHostRmCmd(a *app) *cobra.Command {
 				}
 				if change == sshconfig.Removed {
 					removed++
-					_, _ = fmt.Fprintf(a.stdout, "QUITADO      %s (%s, %s)\n", t.hostsPath(), alias, t.label)
+					_, _ = fmt.Fprintf(a.stdout, msg.T("host_list.removed_s_s_s"), t.hostsPath(), alias, t.label)
 				}
 			}
 			if removed == 0 {

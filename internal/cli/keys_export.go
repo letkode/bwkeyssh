@@ -168,7 +168,7 @@ func (a *app) runExport(ctx context.Context, cfg config.Config, asked string, fo
 	if len(pass) > 0 {
 		enc = msg.T("keys_export.encrypted_with_a_passphrase")
 	}
-	_, _ = fmt.Fprintf(a.stdout, "Exportada %s (%s, %s)\n", target, format, enc)
+	_, _ = fmt.Fprintf(a.stdout, msg.T("keys_export.exported_s_s_s"), target, format, enc)
 	_, _ = fmt.Fprintf(a.stdout, "%s", msg.T("keys_export.remember_to_delete_this_copy"))
 	return nil
 }

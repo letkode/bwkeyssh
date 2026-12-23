@@ -14,7 +14,7 @@ import (
 func newKeysDefaultCmd(a *app) *cobra.Command {
 	name := buildinfo.Name
 	return &cobra.Command{
-		Use:     "default [nombre]",
+		Use:     msg.T("keys_default.default_name"),
 		Short:   msg.T("keys_default.shows_or_changes_the_default"),
 		Long:    msg.T("keys_default.without_a_name_it_shows"),
 		Example: "  " + name + " keys default\n  " + name + " keys default id_ed25519",
