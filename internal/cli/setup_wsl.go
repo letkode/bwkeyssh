@@ -142,7 +142,7 @@ func (s *setupRun) enableLinger() {
 			args = append([]string{"-n"}, args...) // never wait for a password
 		}
 		if _, err := s.runCommand(s.ctx, "sudo", args...); err == nil {
-			s.ok("linger activado")
+			s.ok("%s", msg.T("setup_wsl.linger_turned_on"))
 			return
 		}
 	}

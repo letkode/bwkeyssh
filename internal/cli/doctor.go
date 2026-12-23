@@ -97,7 +97,9 @@ func (d *doctorRun) run() {
 }
 
 // labels are the words of the text output.
-var labels = doctor.Labels{OK: "OK", Warn: "AVISO", Error: "ERROR", Cause: "Causa", Fix: "Arreglo"}
+func labels() doctor.Labels {
+	return doctor.Labels{OK: "OK", Warn: msg.T("doctor.warn"), Error: "ERROR", Cause: msg.T("doctor.cause"), Fix: msg.T("doctor.fix")}
+}
 
 func (d *doctorRun) finish() error {
 	errs := d.report.Errors()
@@ -105,7 +107,7 @@ func (d *doctorRun) finish() error {
 	if d.opts.JSON {
 		err = d.report.WriteJSON(d.stdout)
 	} else {
-		err = d.report.WriteText(d.stdout, labels)
+		err = d.report.WriteText(d.stdout, labels())
 	}
 	if err != nil {
 		return err

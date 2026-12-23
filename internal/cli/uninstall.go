@@ -131,7 +131,7 @@ func (s *setupRun) removeSocket(cfg config.Config) {
 		s.fail("%v", err)
 		return
 	}
-	s.ok("socket eliminado: %s", path)
+	s.ok(msg.T("uninstall.socket_removed_s"), path)
 }
 
 func (s *setupRun) removeBlock(ed profile.Editor, path string) {

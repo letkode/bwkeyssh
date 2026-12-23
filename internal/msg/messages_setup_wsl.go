@@ -15,7 +15,7 @@ func init() {
 		"setup_wsl.could_not_locate_this_program":     "could not locate this program: %v",
 		"setup_wsl.disable_the_previous_service_and":  "Disable the previous service and remove those blocks (with a backup)?",
 		"setup_wsl.linger_is_not_active_the":          "linger is not active: the bridge runs while there is an open WSL session; turn it on with: %s",
-		"setup_wsl.removed_from_s_the_blocks":         "removed from %s the blocks %s (.bak-<date> backup)",
+		"setup_wsl.removed_from_s_the_blocks":         "blocks %[2]s removed from %[1]s (.bak-<date> backup)",
 		"setup_wsl.s_could_not_be_run":                "%s could not be run from WSL: %w",
 		"setup_wsl.s_is_version_s_and":                "%s is version %s and this program is %s: use the executable of the same release",
 		"setup_wsl.service_s":                         "service %s",

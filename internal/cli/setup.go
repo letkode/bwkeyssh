@@ -67,7 +67,7 @@ type setupRun struct {
 
 // ok, warn and fail print the result of a step; fail makes setup exit 1.
 func (s *setupRun) ok(format string, args ...any)   { s.report("OK", format, args...) }
-func (s *setupRun) warn(format string, args ...any) { s.report("AVISO", format, args...) }
+func (s *setupRun) warn(format string, args ...any) { s.report(msg.T("setup.warn"), format, args...) }
 func (s *setupRun) fail(format string, args ...any) {
 	s.errors++
 	s.report("ERROR", format, args...)
@@ -202,7 +202,7 @@ func (s *setupRun) checkBW() {
 			if s.bwReleases != nil {
 				client = s.bwReleases()
 			}
-			_, _ = fmt.Fprintln(s.stderr, "Descargando bw…")
+			_, _ = fmt.Fprintln(s.stderr, msg.T("setup.downloading_bw"))
 			version, err := client.FetchBW(s.ctx, goosOf(s.plat.Kind()), runtime.GOARCH, dest)
 			if err != nil {
 				s.fail(msg.T("setup.could_not_install_bw_v"), err)
@@ -440,7 +440,7 @@ func (s *setupRun) verifyAgent(bridge bridgeMode) {
 	default:
 		s.fail("%s", msg.T("setup.no_agent_answers_open_bitwarden"))
 		if s.app.opts.Verbose {
-			_, _ = fmt.Fprintf(s.stderr, "Detalle: %v\n", r.Err)
+			_, _ = fmt.Fprintf(s.stderr, msg.T("setup.detail_v"), r.Err)
 		}
 	}
 }
