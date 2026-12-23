@@ -10,13 +10,13 @@ bwkeyssh profile show <name>
 
 ```text
 $ bwkeyssh profile show company-a
-Perfil             company-a
-Servidor           https://vault.company-a.example
-Alcance            personal
-Organización       -
-Colección          -
-Prefijo            "SSH - "
-Llave por defecto  web-server
-Datos de bw        /home/ana/.config/bwkeyssh/profiles/company-a/bw
-Sesión de bw       locked
+Profile       company-a
+Server        https://vault.company-a.example
+Scope         personal
+Organization  -
+Collection    -
+Prefix        "SSH - "
+Default key   web-server
+bw data       /home/ana/.config/bwkeyssh/profiles/company-a/bw
+bw session    locked
 ```

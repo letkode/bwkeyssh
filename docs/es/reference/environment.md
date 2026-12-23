@@ -19,8 +19,9 @@ Cada clave de la configuración tiene su variable: `BWKEYSSH_<SECCIÓN>_<CLAVE>`
 | `BWKEYSSH_SESSION_CACHE` | `session.cache` |
 | `BWKEYSSH_SSH_PUBKEY_UNBOUND` | `ssh.pubkey_unbound` |
 | `BWKEYSSH_AGENT_SOCKET` | `agent.socket` |
+| `BWKEYSSH_UI_LANGUAGE` | `ui.language` (`en` o `es`) |
 
-Además: `BWKEYSSH_CONFIG` (ruta del archivo), `BWKEYSSH_PROFILE` (perfil) y `BWKEYSSH_NO_SESSION_CACHE=1`.
+Además: `BWKEYSSH_LANG` (`en` o `es`: el idioma, por encima de `ui.language`; ver [idioma](../getting-started/config.md#idioma)), `BWKEYSSH_CONFIG` (ruta del archivo), `BWKEYSSH_PROFILE` (perfil) y `BWKEYSSH_NO_SESSION_CACHE=1`.
 
 ```bash
 BWKEYSSH_EXPORT_FORMAT=pem bwkeyssh config show

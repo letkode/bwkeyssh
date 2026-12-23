@@ -21,7 +21,7 @@ Syncs first; if it cannot, it warns and uses local data. Asks for the master pas
 
 ```text
 $ bwkeyssh keys list
-NOMBRE      TIPO     HUELLA                                              ALCANCE
+NAME        TYPE     FINGERPRINT                                         SCOPE
 id_ed25519  ed25519  SHA256:50Tnnkp/mx6KRyedobGQ6c6Wcohj9+iNfxxVvVo2DO0  personal
 web-server  rsa      SHA256:3GtCwE44+rceJzahsfa11luehib5Iu/2MWEORGGZKaA  personal
 ```

@@ -10,9 +10,9 @@ bwkeyssh profile list [--json]
 
 ```text
 $ bwkeyssh profile list
-PERFIL      SERVIDOR                         ORGANIZACIÓN  COLECCIÓN  LLAVE POR DEFECTO
-personal *  bitwarden.com                    -             -          web-server
-company-a   https://vault.company-a.example  -             -          web-server
+PROFILE     SERVER                           ORGANIZATION  COLLECTION  DEFAULT KEY
+personal *  bitwarden.com                    -             -           web-server
+company-a   https://vault.company-a.example  -             -           web-server
 ```
 
 `personal` is the account you already used (`[bitwarden]`).

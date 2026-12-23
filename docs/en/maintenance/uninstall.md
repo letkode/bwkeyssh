@@ -16,9 +16,9 @@ bwkeyssh uninstall [--purge] [--remove-hosts]
 
 ```text
 $ bwkeyssh uninstall --no-input
-OK     bloque quitado de /home/ana/.ssh/config
-OK     hosts conservados (ya no se incluyen): /home/ana/.ssh/bwkeyssh/hosts.conf
-OK     Bitwarden, este programa y su configuración no se tocaron
+OK     block removed from /home/ana/.ssh/config
+OK     hosts kept (they are no longer included): /home/ana/.ssh/bwkeyssh/hosts.conf
+OK     Bitwarden, this program and its configuration were not touched
 ```
 
 Bitwarden, the program and `config.toml` are untouched. The `.pub` files the tool wrote are listed in `generated-pubs.txt`; `--purge` deletes only those.

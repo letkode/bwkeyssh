@@ -16,6 +16,8 @@ bwkeyssh setup [--install-missing] [--replace-legacy] [--windows-exe <path>]
 4. Adds a marked block to your shell profile (`SSH_AUTH_SOCK`, `NODE_OPTIONS` and the `sshb` function).
 5. Ensures the `Include` in the SSH config and counts the keys the agent offers.
 
+The first time, with a terminal, it asks which language to use (English or Spanish) and saves it as `ui.language`, unless `BWKEYSSH_LANG` or a saved language already says it. See [language](config.md#language).
+
 Anything missing is offered and only done if you say yes (without a terminal, only with `--install-missing`). Safe to repeat: it only changes what is missing and leaves a `.bak-<date>` backup. You run `bw login` yourself.
 
 ## Options

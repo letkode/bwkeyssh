@@ -6,15 +6,18 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
 ### Agregado
 
 - Todos los textos están en inglés y en español. El idioma sale de `BWKEYSSH_LANG` (`en` o `es`), luego de `[ui] language` en
-  `config.toml`, luego del idioma del sistema y, si no, inglés. Con `bwkeyssh config set ui.language en|es` se guarda (conserva
+  `config.toml` (o su variable `BWKEYSSH_UI_LANGUAGE`), luego del idioma del sistema y, si no, inglés. Con `bwkeyssh config set ui.language en|es` se guarda (conserva
   comentarios y deja un respaldo `.bak-<fecha>`), y `setup` lo pregunta la primera vez si hay terminal. `config show` muestra
   `ui.language` con su origen.
 
 ### Cambiado
 
+- Documentación: la guía muestra los ejemplos de salida en inglés (guía en inglés) y en español (guía en español); explica el idioma en `config`, `setup` y las variables de entorno.
 - Guía completa en `docs/`, en inglés y español, con una página por función. El `README.md` pasa a ser breve y en inglés, con `README.es.md` en español.
 - El módulo se llama `go.letkode.cl/bwkeyssh` y se compila con Go 1.27.5. Las versiones instaladas siguen actualizándose
   con `bwkeyssh update`: la clave pública y el formato de la firma no cambian.
@@ -191,7 +194,8 @@ Primera versión de prueba: base del proyecto (fase F0). Sirve para validar la C
 - Binarios para Windows, Linux y macOS (amd64 y arm64) con `checksums.txt`.
 - Entorno de desarrollo con Docker Compose y CI en Ubuntu, Windows y macOS.
 
-[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/letkode/bwkeyssh/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/letkode/bwkeyssh/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/letkode/bwkeyssh/compare/v0.3.5...v0.4.0
 [0.3.5]: https://github.com/letkode/bwkeyssh/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/letkode/bwkeyssh/compare/v0.3.3...v0.3.4

@@ -10,8 +10,8 @@ bwkeyssh host rm <alias> [--target windows|local|both]
 
 ```text
 $ bwkeyssh host rm prod
-QUITADO      /home/ana/.ssh/bwkeyssh/hosts.conf (prod, local)
-La llave prod no se tocó: sigue en Bitwarden y su .pub en ~/.ssh.
+REMOVED      /home/ana/.ssh/bwkeyssh/hosts.conf (prod, local)
+The key prod was not touched: it stays in Bitwarden and its .pub in ~/.ssh.
 ```
 
 It leaves a backup and touches nothing else. It finds the host in any profile. Removing the line from the server's `authorized_keys` is up to you.

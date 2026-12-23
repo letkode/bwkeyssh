@@ -4,6 +4,8 @@
 
 Guía de todas las funciones. Empieza por [instalar](getting-started/install.md).
 
+> El programa habla inglés y español: ver [el idioma](getting-started/config.md#idioma). Los ejemplos de salida están en español; la [guía en inglés](../en/README.md) los muestra en inglés.
+
 ## [Primeros pasos](getting-started/README.md)
 
 - [Instalar](getting-started/install.md)

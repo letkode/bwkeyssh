@@ -30,9 +30,9 @@ Without questions:
 
 ```text
 $ bwkeyssh profile add company-a --server https://vault.company-a.example --no-login
-PERFIL       company-a creado en /home/ana/.config/bwkeyssh/config.toml
-Falta iniciar sesión: bwkeyssh profile login company-a
-Úsalo con: bwkeyssh --profile company-a keys list
+PROFILE      company-a created in /home/ana/.config/bwkeyssh/config.toml
+Login is still needed: bwkeyssh profile login company-a
+Use it with: bwkeyssh --profile company-a keys list
 ```
 
 The file gets a block like this:

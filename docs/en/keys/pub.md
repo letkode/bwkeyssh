@@ -21,8 +21,8 @@ Names are case insensitive and `.pub` is optional. An identical file is not rewr
 
 ```text
 $ bwkeyssh keys pub -a
-ESCRITA      /home/ana/.ssh/id_ed25519.pub
-ESCRITA      /home/ana/.ssh/web-server.pub
+WRITTEN      /home/ana/.ssh/id_ed25519.pub
+WRITTEN      /home/ana/.ssh/web-server.pub
 ```
 
 ```bash
