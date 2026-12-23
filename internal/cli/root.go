@@ -21,6 +21,7 @@ import (
 	"go.letkode.cl/bwkeyssh/internal/update"
 	"go.letkode.cl/bwkeyssh/internal/vault"
 	kit "go.letkode.cl/cli-kit/update"
+	"go.letkode.cl/cli-kit/userconfig"
 )
 
 // GlobalOptions holds the flags shared by every command.
@@ -78,6 +79,7 @@ func newApp(stdin io.Reader, stdout, stderr io.Writer) *app {
 }
 
 func (a *app) run(args []string) int {
+	a.initLanguage()
 	root := newRootCmd(a)
 	root.SetArgs(args)
 	if err := root.Execute(); err != nil {
@@ -166,4 +168,17 @@ func localize(root *cobra.Command) {
 
 func usageTemplate() string {
 	return msg.T("root.usage_if_runnable_useline_end")
+}
+
+// initLanguage sets the language of every text: BWKEYSSH_LANG, then ui.language of the configuration file, then the
+// system language, then English. It runs before the commands are built, so their help comes out translated. The
+// file is the usual one: --config is read later and does not change the language.
+func (a *app) initLanguage() {
+	saved := ""
+	if path, err := a.configPath(); err == nil {
+		if s, err := userconfig.Load(path); err == nil {
+			saved = s.Language
+		}
+	}
+	msg.Init(msg.Resolve(a.getenv, saved))
 }

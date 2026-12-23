@@ -114,7 +114,7 @@ func newWorld(t *testing.T) *world {
 		},
 		vault:  &fake.Vault{Organizations: map[string]string{"Acme": "org-1"}, Collections: map[string]map[string]string{"org-1": {"Servers": "col-1"}}},
 		prompt: &scripted{},
-		env:    map[string]string{},
+		env:    map[string]string{"BWKEYSSH_LANG": "es"}, // the tests assert the Spanish texts
 		now:    time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC),
 	}
 }

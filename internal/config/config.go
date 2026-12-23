@@ -31,12 +31,22 @@ type Config struct {
 	SSH       SSH             `toml:"ssh" json:"ssh"`
 	Agent     Agent           `toml:"agent" json:"agent"`
 	Profile   ProfileSettings `toml:"profile" json:"profile"`
+	UI        UI              `toml:"ui" json:"ui"`
 	// Profiles are the accounts besides the default one (see profiles.go).
 	Profiles map[string]Profile `toml:"profiles" json:"profiles,omitempty"`
 	// ActiveProfile is the profile applied to this configuration; empty (or
 	// DefaultProfile) is the default account.
 	ActiveProfile string `toml:"-" json:"-"`
 }
+
+// UI holds the settings of how the program talks to you.
+type UI struct {
+	// Language is "en" or "es"; empty follows the system.
+	Language string `toml:"language" json:"language"`
+}
+
+// Languages are the values of ui.language.
+var Languages = []string{"en", "es"}
 
 // Bitwarden holds the vault settings.
 type Bitwarden struct {
@@ -363,6 +373,13 @@ func (l *Loaded) validate() error {
 		{"bitwarden.scope", c.Bitwarden.Scope, scopes},
 		{"export.format", c.Export.Format, []string{"openssh", "pem", "ppk"}},
 		{"export.ppk_version", strconv.Itoa(c.Export.PPKVersion), []string{"2", "3"}},
+	}
+	if c.UI.Language != "" { // empty follows the system
+		checks = append(checks, struct {
+			key     string
+			value   string
+			allowed []string
+		}{"ui.language", c.UI.Language, Languages})
 	}
 	for _, ch := range checks {
 		if !slices.Contains(ch.allowed, ch.value) {
