@@ -58,7 +58,7 @@ func newProfileCmd(a *app) *cobra.Command {
 		Use:     "profile",
 		Short:   msg.T("profile.manages_profiles_one_bitwarden_account"),
 		Long:    fmt.Sprintf(msg.T("profile.each_profile_is_a_bitwarden"), config.DefaultProfile),
-		Example: "  " + name + " profile add empresa-a\n  " + name + " profile list\n  " + name + " --profile empresa-a keys list",
+		Example: fmt.Sprintf(msg.T("profile.s_profile_add_company_a_2"), name, name, name),
 		Args:    noArgs,
 		RunE:    func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
@@ -92,7 +92,7 @@ func (a *app) profileConfig(name string) (*config.Loaded, error) {
 	case errors.As(err, &unknown):
 		return nil, &ui.UserError{
 			Msg:  fmt.Sprintf(msg.T("profile.there_is_no_profile_called"), name),
-			Hint: "perfiles: " + strings.Join(unknown.Known, ", "),
+			Hint: fmt.Sprintf(msg.T("profile.profiles_s"), strings.Join(unknown.Known, ", ")),
 			Code: ui.ExitError, Err: err,
 		}
 	case err != nil:
@@ -231,7 +231,7 @@ func (a *app) runProfileAdd(cmd *cobra.Command, args []string, opts profileAddOp
 func askServer(prompt ui.Prompter) (string, error) {
 	choice, err := prompt.Select(ui.Question{Title: titleServer(), Flag: "--server"}, []ui.Option{
 		{Label: "bitwarden.com", Value: ""},
-		{Label: "bitwarden.eu (Europa)", Value: "https://vault.bitwarden.eu"},
+		{Label: msg.T("profile.bitwarden_eu_europe"), Value: "https://vault.bitwarden.eu"},
 		{Label: msg.T("profile.other_your_company_s_own"), Value: serverOther},
 	})
 	if err != nil || choice != serverOther {
@@ -349,7 +349,7 @@ func newProfileLoginCmd(a *app) *cobra.Command {
 	return &cobra.Command{
 		Use:     msg.T("profile.login_name"),
 		Short:   msg.T("profile.logs_in_with_bw_to"),
-		Example: "  " + buildinfo.Name + " profile login empresa-a",
+		Example: fmt.Sprintf(msg.T("profile.s_profile_login_company_a"), buildinfo.Name),
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !a.askPrompter().Interactive() {
@@ -437,7 +437,7 @@ func newProfileShowCmd(a *app) *cobra.Command {
 	return &cobra.Command{
 		Use:     msg.T("profile.show_name"),
 		Short:   msg.T("profile.shows_a_profile_where_it"),
-		Example: "  " + buildinfo.Name + " profile show empresa-a",
+		Example: fmt.Sprintf(msg.T("profile.s_profile_show_company_a"), buildinfo.Name),
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			l, err := a.profileConfig(args[0])
@@ -450,7 +450,7 @@ func newProfileShowCmd(a *app) *cobra.Command {
 			}
 			state, err := acct.Status(cmd.Context())
 			if err != nil {
-				state = "desconocido (" + err.Error() + ")"
+				state = fmt.Sprintf(msg.T("profile.unknown_s"), err.Error())
 			}
 			data := msg.T("profile.the_default_folder_of_bw")
 			if profile := otherProfile(l.Config); profile != "" {
@@ -479,7 +479,7 @@ func newProfileUseCmd(a *app) *cobra.Command {
 	return &cobra.Command{
 		Use:     msg.T("profile.use_name"),
 		Short:   msg.T("profile.changes_the_profile_used_by"),
-		Example: "  " + buildinfo.Name + " profile use empresa-a\n  " + buildinfo.Name + " profile use " + config.DefaultProfile,
+		Example: fmt.Sprintf(msg.T("profile.s_profile_use_company_a"), buildinfo.Name, buildinfo.Name, config.DefaultProfile),
 		Args:    cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			l, err := a.loadProfiles()

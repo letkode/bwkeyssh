@@ -27,7 +27,7 @@ func newProfileRmCmd(a *app) *cobra.Command {
 		Use:     msg.T("profile_remove.rm_name"),
 		Short:   msg.T("profile_remove.removes_a_profile_with_its"),
 		Long:    msg.T("profile_remove.deletes_from_the_machine_what"),
-		Example: "  " + buildinfo.Name + " profile rm empresa-a",
+		Example: fmt.Sprintf(msg.T("profile_remove.s_profile_rm_company_a"), buildinfo.Name),
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return a.removeProfile(cmd.Context(), args[0], agreed)
@@ -79,7 +79,7 @@ func (a *app) removeProfile(ctx context.Context, name string, agreed bool) error
 
 	s := &setupRun{app: a, ctx: ctx, cfg: l.Config, plat: plat}
 	for _, t := range targets {
-		s.removeFile(t.inProfile(name).hostsPath(), "hosts borrados: %s")
+		s.removeFile(t.inProfile(name).hostsPath(), msg.T("profile_remove.hosts_deleted_s"))
 	}
 	s.removeProfilePubs(targets, name)
 	s.removeProfileData(name)
@@ -139,7 +139,7 @@ func (s *setupRun) removeProfilePubs(targets []sshTarget, name string) {
 		}
 		for _, path := range pubs {
 			if filepath.Ext(path) == ".pub" && strings.HasPrefix(path, dir+string(filepath.Separator)) {
-				s.removeFile(path, "borrado: %s")
+				s.removeFile(path, msg.T("profile_remove.deleted_s"))
 			}
 		}
 		_ = os.Remove(dir) // only if empty

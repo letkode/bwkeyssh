@@ -126,11 +126,11 @@ func (d *doctorRun) checkBW() {
 		d.problem(doctor.StatusError, "bw", msg.T("doctor.bw_is_missing"), msg.T("doctor.it_is_not_installed_or"), msg.T("doctor.install_it_from_https_bitwarden"))
 		return
 	case err != nil:
-		d.problem(doctor.StatusError, "bw", msg.T("doctor.bw_does_not_answer"), err.Error(), "reinstala bw")
+		d.problem(doctor.StatusError, "bw", msg.T("doctor.bw_does_not_answer"), err.Error(), msg.T("doctor.reinstall_bw"))
 		return
 	}
 	if v := strings.TrimSpace(string(out)); bwTooOld(v) {
-		d.problem(doctor.StatusWarn, "bw", fmt.Sprintf(msg.T("doctor.bw_s_is_older_than"), v, minBWVersion), msg.T("doctor.unsupported_version"), "actualiza bw")
+		d.problem(doctor.StatusWarn, "bw", fmt.Sprintf(msg.T("doctor.bw_s_is_older_than"), v, minBWVersion), msg.T("doctor.unsupported_version"), msg.T("doctor.update_bw"))
 	} else {
 		d.ok("bw", "bw %s", v)
 	}
@@ -223,7 +223,7 @@ func (d *doctorRun) checkAgent() int {
 		}
 		return len(r.Keys)
 	case agent.NoKeys:
-		d.problem(doctor.StatusError, "agent", msg.T("doctor.the_agent_has_no_keys"), msg.T("doctor.the_vault_is_locked"), "desbloquea Bitwarden")
+		d.problem(doctor.StatusError, "agent", msg.T("doctor.the_agent_has_no_keys"), msg.T("doctor.the_vault_is_locked"), msg.T("doctor.unlock_bitwarden"))
 	default:
 		d.noAgent = true
 		cause := msg.T("doctor.bitwarden_is_closed_or_has")

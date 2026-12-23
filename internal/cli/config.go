@@ -107,7 +107,7 @@ func (a *app) profileError(fallback, err error) error {
 	}
 	return &ui.UserError{
 		Msg:  fmt.Sprintf(msg.T("config.there_is_no_profile_called"), unknown.Name),
-		Hint: "perfiles: " + strings.Join(unknown.Known, ", "),
+		Hint: fmt.Sprintf(msg.T("config.profiles_s"), strings.Join(unknown.Known, ", ")),
 		Code: code, Err: err,
 	}
 }
@@ -139,7 +139,7 @@ func configUserError(err error) error {
 		text := fmt.Sprintf(msg.T("config.invalid_value_q_for_s"), ie.Value, ie.Key, originText(ie.Origin))
 		hint := ""
 		if len(ie.Allowed) > 0 {
-			hint = "valores permitidos: " + strings.Join(ie.Allowed, ", ")
+			hint = fmt.Sprintf(msg.T("config.allowed_values_s"), strings.Join(ie.Allowed, ", "))
 		} else {
 			hint = map[string]string{
 				"expected true or false": msg.T("config.use_true_or_false"),

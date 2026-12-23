@@ -189,7 +189,7 @@ func (s *setupRun) removeHostFiles(targets []sshTarget, agreed bool) {
 			continue
 		}
 		_ = os.Remove(filepath.Dir(path)) // only if empty: backups stay
-		s.ok("hosts borrados: %s", path)
+		s.ok(msg.T("uninstall.hosts_deleted_s"), path)
 	}
 }
 

@@ -19,7 +19,7 @@ func newHostCmd(a *app) *cobra.Command {
 		Use:     "host",
 		Short:   msg.T("host.manages_the_ssh_hosts_that"),
 		Long:    fmt.Sprintf(msg.T("host.writes_and_maintains_the_host"), sshconfig.IncludeTarget()),
-		Example: "  " + name + " host add mi-servidor servidor.ejemplo.com deploy\n  " + name + " host list\n  " + name + " host rm mi-servidor",
+		Example: fmt.Sprintf(msg.T("host.s_host_add_my_server"), name, name, name),
 	}
 	cmd.AddCommand(newHostAddCmd(a), newHostListCmd(a), newHostRmCmd(a), newHostAuthorizeCmd(a))
 	return cmd
